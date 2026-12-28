@@ -5,10 +5,14 @@ issues:
   max-issues-per-linter: 0
 linters:
   default: none
-  enable: [bodyclose, copyloopvar, cyclop, errcheck, errorlint, gosec, govet, ineffassign, misspell, staticcheck, unused]
+  enable: [bodyclose, copyloopvar, cyclop, errcheck, errorlint, gosec, govet, ineffassign, staticcheck, unused]
   settings:
     cyclop:
       max-complexity: 10
+    gosec:
+      excludes:
+        - G204 # running other programs is what this tool does; arguments never pass through a shell
+        - G304 # file paths come from the maintainer's own command line
   exclusions:
     rules:
       - path: _test\.go

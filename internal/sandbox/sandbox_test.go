@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -54,5 +56,20 @@ func TestExitCodeAndInput(t *testing.T) {
 	var e *exec.ExitError
 	if !errors.As(err, &e) || e.ExitCode() != 3 || out.String() != "hi" {
 		t.Error(err, out.String())
+	}
+}
+
+// A slow start must not outlive the time limit either.
+func TestTimeoutBeforeTheContainerExists(t *testing.T) {
+	bin := t.TempDir()
+	slow := "#!/bin/sh\n[ \"$1\" = run ] && exec sleep 60\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(slow), 0o700); err != nil { //nolint:gosec // a fake command must be executable
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	start := time.Now()
+	err := Docker{}.Run(t.Context(), Box{Image: "any", Timeout: time.Second})
+	if !errors.Is(err, ErrTimeout) || time.Since(start) > 10*time.Second {
+		t.Error(err, time.Since(start))
 	}
 }

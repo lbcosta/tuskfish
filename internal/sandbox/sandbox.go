@@ -92,8 +92,14 @@ func (d Docker) Run(ctx context.Context, b Box) error {
 	for k, v := range b.Secrets {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
-	// Killing the docker command would leave the container running.
-	cmd.Cancel = func() error { return exec.Command("docker", "kill", name).Run() }
+	// Killing only the docker command would leave the container running. Without
+	// a container yet, as while the image downloads, there is only the command.
+	cmd.Cancel = func() error {
+		if exec.Command("docker", "kill", name).Run() == nil {
+			return nil
+		}
+		return cmd.Process.Kill()
+	}
 	cmd.WaitDelay = 20 * time.Second
 	err := cmd.Run()
 	if ctx.Err() != nil {

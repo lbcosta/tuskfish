@@ -1,0 +1,73 @@
+// Package login keeps the agents' logins on the maintainer's computer, apart
+// from the maintainer's own.
+package login
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Store is the folder with the logins.
+type Store struct{ Dir string }
+
+// lifetime is how long the token of `claude setup-token` lasts.
+const lifetime = 365 * 24 * time.Hour
+
+var claudeToken = regexp.MustCompile(`^sk-ant-oat\d\d-[\w-]{20,}$`)
+
+func (s Store) claude() string { return filepath.Join(s.Dir, "claude-token") }
+
+// SaveClaude stores the token of `claude setup-token`. The terminal may have
+// broken it in lines, so white space is dropped.
+func (s Store) SaveClaude(token string) error {
+	token = strings.Join(strings.Fields(token), "")
+	if !claudeToken.MatchString(token) {
+		return errors.New("isso não parece a chave do claude setup-token. Ela começa com sk-ant-oat")
+	}
+	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(s.claude(), []byte(token), 0o600)
+}
+
+// Claude returns the token.
+func (s Store) Claude() (string, error) {
+	info, err := os.Stat(s.claude())
+	if err != nil {
+		return "", errors.New("falta o login do Claude. Rode: tuskfish login claude")
+	}
+	if time.Since(info.ModTime()) > lifetime {
+		return "", errors.New("o login do Claude venceu. Rode: tuskfish login claude")
+	}
+	b, err := os.ReadFile(s.claude())
+	return string(b), err
+}
+
+// ClaudeExpires returns when the token stops working.
+func (s Store) ClaudeExpires() (time.Time, error) {
+	info, err := os.Stat(s.claude())
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime().Add(lifetime), nil
+}
+
+// GeminiHome returns the home folder used to log in to Antigravity, creating
+// it if needed. Sessions get a copy, never this folder.
+func (s Store) GeminiHome() (string, error) {
+	dir := filepath.Join(s.Dir, "gemini-home")
+	return dir, os.MkdirAll(dir, 0o700)
+}
+
+// Gemini returns the folder with Antigravity's login.
+func (s Store) Gemini() (string, error) {
+	dir := filepath.Join(s.Dir, "gemini-home", ".gemini")
+	if e, err := os.ReadDir(dir); err != nil || len(e) == 0 {
+		return "", errors.New("falta o login do Gemini. Rode: tuskfish login gemini")
+	}
+	return dir, nil
+}

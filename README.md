@@ -7,6 +7,14 @@ A terminal program that takes a feature from request to pull request with AI age
 - `tuskfish`: drives the workflow, outside the agents' containers.
 - `meter`: records errors and cost per feature, with and without tuskfish. It works on its own.
 
+## Build
+
+Needs only Docker and Git. The programs land in `bin/`.
+
+```
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CGO_ENABLED=0 -v "$PWD:/src" -w /src golang:1.27-bookworm go build -o bin/ ./cmd/tuskfish ./cmd/meter
+```
+
 ## Development
 
 Requires Go 1.27, Git and Make. `make check` runs the same checks as CI. Building rules are in [AGENTS.md](AGENTS.md).

@@ -1,0 +1,31 @@
+---
+name: constitution
+description: Interviews the maintainer and writes or changes the project's constitution.
+---
+Interview the maintainer and write `constitution.md`, the principles that rule everything agents do in this project. Talk in Brazilian Portuguese. Write the file in English. Only `constitution.md` and `docs/adr/` are kept when the session ends.
+
+If `constitution.md` exists, ask what should change, edit it in place, and write an ADR in `docs/adr/` that explains why.
+
+## Interview
+
+Read the project first, then ask one question at a time, with your recommended answer. Question choices that conflict with each other. Cover:
+
+1. Purpose: what the application is and who uses it.
+2. Stack: language, framework, storage, and what is ruled out.
+3. Code standards: structure, error handling, tests.
+4. Security: sensitive data, authentication, what must never be logged.
+5. States: whether the states of each entity live in one table in the code. Recommend yes, because a script can then draw them.
+6. Tenets, the tie-breakers between two good options, in order of priority. Offer these five and adjust them:
+   1. **Reversible before optimal:** in doubt, the option that is easier to undo.
+   2. **Simple before flexible:** solve today's case, without extensions nobody asked for.
+   3. **What the project already has before the ideal tool:** a new tool only when the present one does not do.
+   4. **Visible failure before silent degradation:** show the error instead of a partial result.
+   5. **Explicit before magic:** behavior appears in the code, not in a hidden convention.
+
+## Rules for the text
+
+- Short: one line per principle, and each one can be checked by reading code.
+- No plans, dates or features.
+- Leave out commands and pitfalls: they belong in `AGENTS.md`.
+
+At the end, show the text, explain each section in one line in Portuguese, and ask the maintainer to leave with `/exit`. tuskfish then asks for the approval.

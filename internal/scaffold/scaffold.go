@@ -14,12 +14,22 @@ import (
 )
 
 // Values fill the templates.
-type Values struct{ Maintainer string }
+type Values struct {
+	Maintainer  string // project files
+	ID          string // plugin
+	MaxCriteria int    // plugin
+}
 
-// Write copies every project file that root does not have yet. It never
+// Folders of templates that Write can copy.
+const (
+	Project = "project"
+	Plugin  = "plugin"
+)
+
+// Write copies every file of a folder that root does not have yet. It never
 // replaces a file: after the first run, they belong to the project.
-func Write(root string, v Values) (created, kept []string, err error) {
-	dir, err := fs.Sub(templates.Files, "project")
+func Write(root, folder string, v Values) (created, kept []string, err error) {
+	dir, err := fs.Sub(templates.Files, folder)
 	if err != nil {
 		return nil, nil, err
 	}

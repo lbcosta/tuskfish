@@ -7,6 +7,9 @@ import (
 	"time"
 )
 
+// Collector is the meter's container on the agents' network.
+const Collector = "tuskfish-collector"
+
 const (
 	network = "tuskfish-agents"
 	proxy   = "tuskfish-proxy"
@@ -67,4 +70,10 @@ func (d Docker) waitProxy(ctx context.Context) error {
 		}
 	}
 	return errors.New("o filtro de rede não respondeu. Veja: docker logs " + proxy)
+}
+
+// Running tells whether a container is up.
+func (d Docker) Running(ctx context.Context, name string) bool {
+	up, err := d.output(ctx, "inspect", "--format", "{{.State.Running}}", name)
+	return err == nil && up == "true"
 }

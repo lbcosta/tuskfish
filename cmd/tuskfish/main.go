@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/lbcosta/tuskfish/internal/ask"
 	"github.com/lbcosta/tuskfish/internal/cli"
+	"github.com/lbcosta/tuskfish/internal/flow"
 	"github.com/lbcosta/tuskfish/internal/sandbox"
 )
 
@@ -18,7 +20,11 @@ func main() {
 	defer stop()
 	c := cli.CLI{Ask: ask.New(os.Stdin, os.Stdout), Out: os.Stdout, Docker: sandbox.Docker{Log: os.Stdout}}
 	if err := c.Run(ctx, os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "ERRO:", err)
+		word := "ERRO"
+		if _, ok := errors.AsType[flow.Stop](err); ok {
+			word = "PAROU"
+		}
+		fmt.Fprintf(os.Stderr, "%s: %v\n", word, err)
 		stop()
 		os.Exit(1)
 	}

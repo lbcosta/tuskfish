@@ -1,0 +1,56 @@
+---
+name: spec
+description: Interviews the maintainer and writes the spec of a feature.
+argument-hint: specs folder of the feature
+---
+Interview the maintainer and write the spec of one feature in `$ARGUMENTS/spec.md`. Talk and write in Brazilian Portuguese, in plain words. You can write only inside `$ARGUMENTS`; the rest of the project is read-only.
+
+If `$ARGUMENTS/spec.md` exists, continue from it. If `/review/spec.md` exists, an independent reviewer read the spec and found gaps: read it, settle each gap with the maintainer, and update the spec.
+
+## Interview
+
+1. Read `constitution.md`, `AGENTS.md` and the code the feature touches. Do not ask what they already answer.
+2. Ask for the goal first: what problem this solves, and for whom.
+3. Then look for gaps, one question at a time, with your recommended answer: edge cases, empty states, errors, limits, what happens to existing data, who may do it, and the security risks of the OWASP Top 10 that apply.
+4. Question premises. If the request contradicts itself, the constitution or an earlier feature, say so.
+5. Write each answer into the spec as soon as you have it. A decision that stays only in the conversation is lost: whoever plans, tests and builds reads only the spec.
+6. Stop when every acceptance criterion can be verified by someone who was not here.
+
+## Format
+
+Keep these labels exactly, because a script reads them:
+
+```
+# Título da feature
+
+Objetivo: o porquê, em uma ou duas frases.
+
+Para o usuário: uma linha sem jargão com o que muda para quem usa. Vai para o changelog.
+
+## Histórias
+
+- US-01: Como ..., quero ..., para ...
+
+## Restrições
+
+- CON-01: ...
+
+## Critérios de aceite
+
+- AC-01 (US-01, funcional): ...
+- AC-02 (US-01, não funcional: segurança): ...
+```
+
+- At most {{.MaxCriteria}} criteria. If it needs more, propose splitting the feature in two.
+- A functional criterion becomes an automated test. State the starting data, the action and the exact result: texts, numbers, status codes.
+- A refusal says the exact message and that nothing changed.
+- A criterion that is not functional names the step that measures it: `estático`, `dependências`, `segurança`, `convergência` or `medição`.
+- No technical detail: no file, function, package or database names.
+
+## Diagrams
+
+If the feature changes a process or the states of an entity, write the expected version in `$ARGUMENTS/diagrams.md`, as Mermaid, with labels in Portuguese and names taken from the code in English. Otherwise, do not create the file.
+
+## End
+
+Show a short summary: the goal, the criteria and what was left out. Then tell the maintainer to leave with `/exit` and run `tuskfish check {{.ID}}`.

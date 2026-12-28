@@ -4,7 +4,8 @@ package templates
 
 import "embed"
 
-// Files holds docker/ (image contexts) and project/ (files for `tuskfish init`).
+// Files holds docker/ (image contexts), project/ (files for `tuskfish init`),
+// plugin/ (the conversation skills) and prompts/ (texts shared by requests).
 //
-//go:embed docker project
+//go:embed docker project plugin prompts
 var Files embed.FS

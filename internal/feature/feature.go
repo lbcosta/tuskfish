@@ -1,0 +1,199 @@
+// Package feature keeps each feature's folder, branch and state.
+package feature
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/lbcosta/tuskfish/internal/gitx"
+	"github.com/lbcosta/tuskfish/internal/ledger"
+	"github.com/lbcosta/tuskfish/internal/plan"
+)
+
+// Review is a reviewer's answer about one version of a document.
+type Review struct {
+	Hash         string   `json:"hash"`
+	Blockers     []string `json:"blockers,omitempty"`
+	Observations []string `json:"observations,omitempty"`
+	Skipped      bool     `json:"skipped,omitempty"`
+}
+
+// State is what tuskfish remembers about a feature. It lives outside the
+// repository, where no agent can reach it.
+type State struct {
+	ID     string `json:"id"`
+	Slug   string `json:"slug"`
+	Branch string `json:"branch"`
+	Tree   string `json:"tree"`
+	Base   string `json:"base"`            // commit of main where the branch started
+	Head   string `json:"head"`            // last commit made by tuskfish
+	Meter  string `json:"meter,omitempty"` // number of the request in the meter
+
+	SpecRounds   int     `json:"spec_rounds"`
+	SpecReview   *Review `json:"spec_review,omitempty"`
+	ApprovedSpec string  `json:"approved_spec,omitempty"` // hash
+
+	Plan         *plan.Plan  `json:"plan,omitempty"`
+	PlanSpec     string      `json:"plan_spec,omitempty"` // hash of the spec it came from
+	PlanFiles    []string    `json:"plan_files,omitempty"`
+	ApprovedPlan string      `json:"approved_plan,omitempty"` // hash
+	PlanFeedback string      `json:"plan_feedback,omitempty"` // why the maintainer refused the last one
+	Tasks        []plan.Task `json:"tasks,omitempty"`
+}
+
+// Name is the feature's folder in specs/, such as 001-edit-expense.
+func (s State) Name() string { return s.ID + "-" + s.Slug }
+
+// Folder is where the feature's documents live, relative to the project.
+func (s State) Folder() string { return "specs/" + s.Name() }
+
+// Spec is the path of spec.md, relative to the project.
+func (s State) Spec() string { return s.Folder() + "/spec.md" }
+
+// Feature is an open feature.
+type Feature struct {
+	State
+	Dir string // state folder
+}
+
+// Repo is the feature's own working tree.
+func (f *Feature) Repo() gitx.Repo { return gitx.Repo{Dir: f.Tree} }
+
+// Ledger holds the measurements of each step.
+func (f *Feature) Ledger() ledger.Ledger {
+	return ledger.Ledger{Path: filepath.Join(f.Dir, "ledger.jsonl")}
+}
+
+// Record adds one line to the feature's ledger.
+func (f *Feature) Record(kind string, data any) error {
+	_, err := f.Ledger().Append(kind, f.ID, "tuskfish", data)
+	return err
+}
+
+// Save writes the state. The rename makes a crash leave the old state, never half of the new.
+func (f *Feature) Save() error {
+	b, err := json.MarshalIndent(f.State, "", " ")
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(f.Dir, "state.json")
+	if err := os.WriteFile(path+".new", b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(path+".new", path)
+}
+
+// Store holds the features of one project.
+type Store struct {
+	Repo gitx.Repo // main working tree
+	Dir  string    // state of this project
+}
+
+var (
+	slugForm = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+){0,5}$`)
+	numbered = regexp.MustCompile(`^(\d{3})-`)
+)
+
+// NewStore returns the store of a project under the state folder.
+func NewStore(repo gitx.Repo, owner, name, state string) (Store, error) {
+	dir := filepath.Join(state, owner+"-"+name)
+	return Store{Repo: repo, Dir: dir}, os.MkdirAll(dir, 0o700)
+}
+
+// Lock makes sure that only one command works on this project's features.
+func (s Store) Lock() (release func(), err error) {
+	f, err := os.OpenFile(filepath.Join(s.Dir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		_ = f.Close()
+		return nil, errors.New("o tuskfish já está trabalhando neste projeto. Espere terminar")
+	}
+	return func() { _ = f.Close() }, nil
+}
+
+// Create starts a feature from the current main of GitHub, in a folder beside
+// the project, so the maintainer's own folder is never touched.
+func (s Store) Create(ctx context.Context, slug string) (*Feature, error) {
+	if !slugForm.MatchString(slug) {
+		return nil, errors.New("o nome curto usa letras minúsculas sem acento, números e hífens, com até seis palavras: corrigir-gasto")
+	}
+	if _, err := s.Repo.Git(ctx, "fetch", "--quiet", "origin", "main"); err != nil {
+		return nil, fmt.Errorf("não consegui buscar a main: %w", err)
+	}
+	base, err := s.Repo.Git(ctx, "rev-parse", "FETCH_HEAD")
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.next(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	f := &Feature{State: State{ID: fmt.Sprintf("%03d", n), Slug: slug, Base: base, Head: base}}
+	f.Branch = "feature/" + f.Name()
+	f.Tree = filepath.Join(s.Repo.Dir+"-features", f.Name())
+	f.Dir = filepath.Join(s.Dir, f.ID)
+	if err := os.Mkdir(f.Dir, 0o700); err != nil {
+		return nil, err
+	}
+	if _, err := s.Repo.Git(ctx, "worktree", "add", "--quiet", "-b", f.Branch, f.Tree, base); err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Join(f.Tree, f.Folder()), 0o750); err != nil {
+		return nil, err
+	}
+	return f, f.Save()
+}
+
+// next is one more than the highest number in main or in any open feature.
+func (s Store) next(ctx context.Context, base string) (int, error) {
+	inMain, err := s.Repo.Git(ctx, "ls-tree", "--name-only", base, "specs/")
+	if err != nil {
+		return 0, err
+	}
+	highest := 0
+	for f := range strings.SplitSeq(inMain, "\n") {
+		if m := numbered.FindStringSubmatch(filepath.Base(f)); m != nil {
+			highest = max(highest, atoi(m[1]))
+		}
+	}
+	open, err := os.ReadDir(s.Dir)
+	for _, e := range open {
+		highest = max(highest, atoi(e.Name()))
+	}
+	return highest + 1, err
+}
+
+func atoi(s string) int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// Open reads a feature by its number. 1, 01 and 001 are the same.
+func (s Store) Open(id string) (*Feature, error) {
+	f := &Feature{Dir: filepath.Join(s.Dir, fmt.Sprintf("%03d", atoi(id)))}
+	b, err := os.ReadFile(filepath.Join(f.Dir, "state.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("não achei a feature %s. Para começar uma: tuskfish chat", id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(b, &f.State); err != nil {
+		return nil, fmt.Errorf("o estado da feature %s está estragado: %w", id, err)
+	}
+	return f, nil
+}

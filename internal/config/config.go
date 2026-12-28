@@ -19,8 +19,10 @@ const File = "workflow.yaml"
 const Unchosen = "choose-one"
 
 // ClaudeAgents and GeminiAgents are the agents of the feature path.
+// None may be called "plan": Claude Code has an agent with that name and
+// ignores ours.
 var (
-	ClaudeAgents = []string{"plan", "acceptance", "builder"}
+	ClaudeAgents = []string{"planner", "tester", "builder"}
 	GeminiAgents = []string{"goldfish-spec", "goldfish-analyze", "goldfish-converge"}
 	efforts      = []string{"low", "medium", "high", "xhigh", "max"}
 )

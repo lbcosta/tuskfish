@@ -49,7 +49,9 @@ func (p Plan) document(title string) string {
 	section("Refactors and chores", each(p.Upkeep, func(u Upkeep) string { return u.Type + " (" + u.Seam + "): " + u.Goal }))
 	section("New packages", each(p.Packages, func(k Package) string { return k.Path + " " + k.Version + ": " + k.Reason }))
 	section("MCP servers", p.MCPs)
-	section("Tie-breaks", each(p.TieBreaks, func(t TieBreak) string { return strings.TrimRight(t.Choice, ".") + ". Tenet: " + strings.TrimRight(t.Tenet, ".") + ". " + t.Reason }))
+	section("Tie-breaks", each(p.TieBreaks, func(t TieBreak) string {
+		return strings.TrimRight(t.Choice, ".") + ". Tenet: " + strings.TrimRight(t.Tenet, ".") + ". " + t.Reason
+	}))
 	return b.String()
 }
 

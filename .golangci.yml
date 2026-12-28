@@ -1,0 +1,15 @@
+version: "2"
+issues:
+  uniq-by-line: false
+  max-same-issues: 0
+  max-issues-per-linter: 0
+linters:
+  default: none
+  enable: [bodyclose, copyloopvar, cyclop, errcheck, errorlint, gosec, govet, ineffassign, misspell, staticcheck, unused]
+  settings:
+    cyclop:
+      max-complexity: 10
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [cyclop, errcheck, gosec]

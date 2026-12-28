@@ -1,0 +1,33 @@
+name: ci
+# One job only: private repositories are billed by the full minute per job.
+# No run on push to main: main only accepts pull requests that are up to date with it.
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache-dependency-path: |
+            go.mod
+            Makefile
+      - run: make tools
+      - run: make secrets
+      - run: make format
+      - run: make lint
+      - run: make vuln
+      - run: make test
+      - run: make build

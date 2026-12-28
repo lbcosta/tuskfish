@@ -1,0 +1,11 @@
+/.tools/
+/bin/
+/coverage.out
+# Data that must never reach this public repository
+.env
+.env.*
+*.jsonl
+*.pem
+*.key
+/data/
+/measurements/

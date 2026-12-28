@@ -1,0 +1,9 @@
+api.anthropic.com
+claude.ai
+claude.com
+platform.claude.com
+antigravity.google
+accounts.google.com
+oauth2.googleapis.com
+www.googleapis.com
+daily-cloudcode-pa.googleapis.com

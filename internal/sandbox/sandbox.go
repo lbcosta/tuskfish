@@ -1,0 +1,156 @@
+// Package sandbox runs agents and project code in containers that hold no
+// GitHub key and reach only what each kind of container needs.
+package sandbox
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// Work is where the project sits inside every container.
+const Work = "/work"
+
+// Home is the agents' home folder inside the container.
+const Home = "/home/agent"
+
+// Net says what a container can reach.
+type Net int
+
+// Offline reaches nothing. Agents reaches only the proxy's allowed hosts.
+const (
+	Offline Net = iota
+	Agents
+)
+
+// ErrTimeout means the container was stopped at its time limit.
+var ErrTimeout = errors.New("a sessão passou do tempo máximo")
+
+// Mount shows a host path inside the container.
+type Mount struct {
+	Host, Path string
+	ReadOnly   bool
+}
+
+// Box describes one container run.
+type Box struct {
+	Image    string
+	Net      Net
+	Mounts   []Mount
+	Env      map[string]string
+	Secrets  map[string]string // passed through the environment, never on the command line
+	Command  []string
+	Stdin    io.Reader
+	Stdout   io.Writer
+	Stderr   io.Writer
+	Terminal bool
+	Timeout  time.Duration // zero means no limit
+}
+
+// Protected are the files that decide how agents work and how their work is
+// judged. No agent may change them.
+var Protected = []string{
+	".claude", ".agents", ".github", "workflow.yaml", ".golangci.yml", ".semgrep.yml", ".gitleaks.toml",
+}
+
+// Workspace mounts dir as the project, with the given paths read-only. A path
+// that does not exist cannot be mounted: whoever takes the work out of dir
+// must also refuse one that appeared.
+func Workspace(dir string, readOnly []string) []Mount {
+	m := []Mount{{Host: dir, Path: Work}}
+	for _, p := range readOnly {
+		host := filepath.Join(dir, p)
+		if _, err := os.Lstat(host); err == nil {
+			m = append(m, Mount{Host: host, Path: Work + "/" + p, ReadOnly: true})
+		}
+	}
+	return m
+}
+
+// Docker talks to the docker command. Log receives the progress of long steps.
+type Docker struct{ Log io.Writer }
+
+// Run starts the container and waits for it. A command that ends with an error
+// code returns *exec.ExitError.
+func (d Docker) Run(ctx context.Context, b Box) error {
+	if b.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, b.Timeout)
+		defer cancel()
+	}
+	name := "tuskfish-" + strings.ToLower(rand.Text()[:12])
+	cmd := exec.CommandContext(ctx, "docker", b.args(name)...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = b.Stdin, b.Stdout, b.Stderr
+	cmd.Env = os.Environ()
+	for k, v := range b.Secrets {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	// Killing the docker command would leave the container running.
+	cmd.Cancel = func() error { return exec.Command("docker", "kill", name).Run() }
+	cmd.WaitDelay = 20 * time.Second
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		// Covers a container that was still being created when the kill arrived.
+		_ = exec.Command("docker", "rm", "--force", name).Run()
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return ErrTimeout
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
+}
+
+func (b Box) args(name string) []string {
+	a := []string{
+		"run", "--rm", "--init", "--interactive", "--name", name,
+		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
+		"--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "2048",
+	}
+	if b.Terminal {
+		a = append(a, "--tty")
+	}
+	a = append(a, b.Net.args()...)
+	for _, m := range b.Mounts {
+		v := "type=bind,source=" + m.Host + ",target=" + m.Path
+		if m.ReadOnly {
+			v += ",readonly"
+		}
+		a = append(a, "--mount", v)
+	}
+	for k, v := range b.Env {
+		a = append(a, "--env", k+"="+v)
+	}
+	for k := range b.Secrets {
+		a = append(a, "--env", k)
+	}
+	return append(append(a, b.Image), b.Command...)
+}
+
+func (n Net) args() []string {
+	if n == Offline {
+		return []string{"--network", "none"}
+	}
+	a := []string{"--network", network}
+	for _, k := range []string{"HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"} {
+		a = append(a, "--env", k+"=http://"+proxy+":3128")
+	}
+	return a
+}
+
+func (d Docker) output(ctx context.Context, args ...string) (string, error) {
+	b, err := exec.CommandContext(ctx, "docker", args...).Output()
+	var e *exec.ExitError
+	if errors.As(err, &e) {
+		return "", fmt.Errorf("docker %s: %s", args[0], strings.TrimSpace(string(e.Stderr)))
+	}
+	return strings.TrimSpace(string(b)), err
+}

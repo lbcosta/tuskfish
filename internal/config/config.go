@@ -1,0 +1,176 @@
+// Package config reads workflow.yaml, the values the maintainer sets for a project.
+package config
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// File is the name of the settings file at the project's root.
+const File = "workflow.yaml"
+
+// Unchosen marks a model the maintainer still has to pick.
+const Unchosen = "choose-one"
+
+// ClaudeAgents and GeminiAgents are the agents of the feature path.
+var (
+	ClaudeAgents = []string{"plan", "acceptance", "builder"}
+	GeminiAgents = []string{"goldfish-spec", "goldfish-analyze", "goldfish-converge"}
+	efforts      = []string{"low", "medium", "high", "xhigh", "max"}
+)
+
+// Model is the exact model of one agent. Effort applies to Claude only.
+type Model struct {
+	Model  string `yaml:"model"`
+	Effort string `yaml:"effort"`
+}
+
+// Config mirrors workflow.yaml. Every key is required, so a value never comes
+// from a default the maintainer cannot see.
+type Config struct {
+	Maintainer string `yaml:"maintainer"`
+	Spec       struct {
+		MaxCriteria int `yaml:"max_criteria"`
+	} `yaml:"spec"`
+	Tasks struct {
+		MaxCriteria int `yaml:"max_criteria"`
+	} `yaml:"tasks"`
+	Goldfish struct {
+		MaxRounds int `yaml:"max_rounds"`
+	} `yaml:"goldfish"`
+	Builder struct {
+		MaxAttempts        int `yaml:"max_attempts"`
+		MaxSessions        int `yaml:"max_sessions"`
+		MaxTasksPerSession int `yaml:"max_tasks_per_session"`
+	} `yaml:"builder"`
+	Verify struct {
+		MaxLoops      int `yaml:"max_loops"`
+		MaxComplexity int `yaml:"max_complexity"`
+	} `yaml:"verify"`
+	PR struct {
+		MaxLines int `yaml:"max_lines"`
+	} `yaml:"pr"`
+	CI struct {
+		MaxMinutes  int `yaml:"max_minutes"`
+		MaxFailures int `yaml:"max_failures"`
+	} `yaml:"ci"`
+	Context struct {
+		MaxLines int `yaml:"max_lines"`
+	} `yaml:"context"`
+	Session struct {
+		MaxMinutes int `yaml:"max_minutes"`
+		MaxTurns   int `yaml:"max_turns"`
+	} `yaml:"session"`
+	Sensitive struct {
+		Paths []string `yaml:"paths"`
+	} `yaml:"sensitive"`
+	MCP struct {
+		Allowed []string `yaml:"allowed"`
+	} `yaml:"mcp"`
+	Models map[string]Model `yaml:"models"`
+}
+
+// Load reads and checks a workflow.yaml.
+func Load(path string) (Config, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return Config{}, fmt.Errorf("falta o %s. Rode: tuskfish init", File)
+	}
+	if err != nil {
+		return Config{}, err
+	}
+	return Parse(b)
+}
+
+// Parse decodes the file. An unknown key is an error: a misspelled limit would
+// otherwise be ignored in silence.
+func Parse(b []byte) (Config, error) {
+	var c Config
+	d := yaml.NewDecoder(bytes.NewReader(b))
+	d.KnownFields(true)
+	if err := d.Decode(&c); err != nil {
+		return Config{}, fmt.Errorf("%s inválido: %w", File, err)
+	}
+	if p := c.problems(); len(p) > 0 {
+		return Config{}, fmt.Errorf("%s inválido:\n- %s", File, strings.Join(p, "\n- "))
+	}
+	return c, nil
+}
+
+func (c Config) problems() []string {
+	var p []string
+	if c.Maintainer == "" {
+		p = append(p, "maintainer está vazio")
+	}
+	for _, l := range c.limits() {
+		if l.value < 1 {
+			p = append(p, l.key+" precisa ser um número maior que zero")
+		}
+	}
+	if len(c.Sensitive.Paths) == 0 {
+		p = append(p, "sensitive.paths está vazio")
+	}
+	return append(p, c.modelProblems()...)
+}
+
+type limit struct {
+	key   string
+	value int
+}
+
+func (c Config) limits() []limit {
+	return []limit{
+		{"spec.max_criteria", c.Spec.MaxCriteria},
+		{"tasks.max_criteria", c.Tasks.MaxCriteria},
+		{"goldfish.max_rounds", c.Goldfish.MaxRounds},
+		{"builder.max_attempts", c.Builder.MaxAttempts},
+		{"builder.max_sessions", c.Builder.MaxSessions},
+		{"builder.max_tasks_per_session", c.Builder.MaxTasksPerSession},
+		{"verify.max_loops", c.Verify.MaxLoops},
+		{"verify.max_complexity", c.Verify.MaxComplexity},
+		{"pr.max_lines", c.PR.MaxLines},
+		{"ci.max_minutes", c.CI.MaxMinutes},
+		{"ci.max_failures", c.CI.MaxFailures},
+		{"context.max_lines", c.Context.MaxLines},
+		{"session.max_minutes", c.Session.MaxMinutes},
+		{"session.max_turns", c.Session.MaxTurns},
+	}
+}
+
+func (c Config) modelProblems() []string {
+	var p []string
+	for _, a := range slices.Concat(ClaudeAgents, GeminiAgents) {
+		if c.Models[a].Model == "" {
+			p = append(p, "models."+a+" sem modelo")
+		}
+	}
+	for _, a := range ClaudeAgents {
+		if !slices.Contains(efforts, c.Models[a].Effort) {
+			p = append(p, "models."+a+".effort precisa ser um destes: "+strings.Join(efforts, ", "))
+		}
+	}
+	for a := range c.Models {
+		if !slices.Contains(ClaudeAgents, a) && !slices.Contains(GeminiAgents, a) {
+			p = append(p, "models."+a+" não é um agente")
+		}
+	}
+	slices.Sort(p)
+	return p
+}
+
+// Pending returns the agents whose model was not chosen yet.
+func (c Config) Pending() []string {
+	var out []string
+	for _, a := range slices.Concat(ClaudeAgents, GeminiAgents) {
+		if c.Models[a].Model == Unchosen {
+			out = append(out, a)
+		}
+	}
+	return out
+}

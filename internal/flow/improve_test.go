@@ -27,7 +27,7 @@ func oneGap(settled string) specGaps {
 
 func TestWhatTheReaderUnderstoodIsShown(t *testing.T) {
 	b := newBench(t)
-	b.cast["goldfish-spec"] = func(string, string) any { return oneGap("") }
+	b.cast["spec-reviewer"] = func(string, string) any { return oneGap("") }
 	b.wantStop(b.Check(t.Context(), false), "GAP-01 (AC-01)", "chat")
 	review, _ := workspace.Read(ReviewDir(b.Feature), "spec.md")
 	for who, text := range map[string]string{"the maintainer": b.out.String(), "the interview": review} {
@@ -39,7 +39,7 @@ func TestWhatTheReaderUnderstoodIsShown(t *testing.T) {
 
 func TestContestNeedsProofTheReaderHad(t *testing.T) {
 	b := newBench(t)
-	b.cast["goldfish-spec"] = func(string, string) any { return oneGap("") }
+	b.cast["spec-reviewer"] = func(string, string) any { return oneGap("") }
 	b.wantStop(b.Check(t.Context(), false), "negative", "chat")
 	for text, want := range map[string]string{
 		`- GAP-01: constitution.md: "Be complex."`:                                       "are not in constitution.md",
@@ -58,7 +58,7 @@ func TestContestedGapDoesNotComeBack(t *testing.T) {
 	b := newBench(t)
 	b.Config.Goldfish.MaxRounds = 9
 	calls := 0
-	b.cast["goldfish-spec"] = func(_, request string) any {
+	b.cast["spec-reviewer"] = func(_, request string) any {
 		calls++
 		if calls == 1 {
 			return oneGap("")
@@ -93,7 +93,7 @@ func TestContestedGapDoesNotComeBack(t *testing.T) {
 func TestSettledFallsWithItsProof(t *testing.T) {
 	b := newBench(t)
 	b.Config.Goldfish.MaxRounds = 9
-	b.cast["goldfish-spec"] = func(string, string) any { return oneGap("GAP-01") }
+	b.cast["spec-reviewer"] = func(string, string) any { return oneGap("GAP-01") }
 	b.wantStop(b.Check(t.Context(), false), "negative", "chat")
 	b.file(b.contestedFile(), "- GAP-01: "+b.Feature.Spec()+`: "1 and 2 give 3"`)
 	b.answers("yes")
@@ -106,7 +106,7 @@ func TestGlossaryArrivesWithTheSpec(t *testing.T) {
 	b := newBench(t)
 	term := "**Sum** (screen: \"Soma\"): Two numbers together.\n"
 	b.file(glossary, "# Glossary\n\n"+term)
-	b.cast["goldfish-spec"] = func(dir, _ string) any {
+	b.cast["spec-reviewer"] = func(dir, _ string) any {
 		if text, err := workspace.Read(dir, glossary); err != nil || !strings.Contains(text, term) {
 			t.Error("the reader needs the new terms:", text, err)
 		}
@@ -247,7 +247,7 @@ func TestResearchOnlyOnSitesTheMaintainerAllowed(t *testing.T) {
 
 func TestNotesComeWithTheReadersAdvice(t *testing.T) {
 	b := newBench(t)
-	b.cast["goldfish-spec"] = func(string, string) any {
+	b.cast["spec-reviewer"] = func(string, string) any {
 		return specGaps{Blockers: []specGap{}, Notes: []note{
 			{Text: "The old file is not tested.", Level: "recommended", IfLeftAsIs: "It may stop opening."},
 			{Text: "Remove or delete.", Level: "optional", IfLeftAsIs: "Nothing."},
@@ -276,7 +276,7 @@ func TestTheReviewersSeeTheApprovedDiagrams(t *testing.T) {
 	b.file(diagrams, "# Expected\n")
 	b.approveSpec()
 	saw := map[string]bool{}
-	for _, who := range []string{"goldfish-analyze", "goldfish-converge"} {
+	for _, who := range []string{"plan-reviewer", "code-reviewer"} {
 		answer := b.cast[who]
 		b.cast[who] = func(dir, request string) any {
 			_, err := workspace.Read(dir, diagrams)
@@ -285,7 +285,7 @@ func TestTheReviewersSeeTheApprovedDiagrams(t *testing.T) {
 		}
 	}
 	must(t, b.Run(t.Context()))
-	if !saw["goldfish-analyze"] || !saw["goldfish-converge"] {
+	if !saw["plan-reviewer"] || !saw["code-reviewer"] {
 		t.Error("each reviewer must see the diagrams:", saw)
 	}
 	if pr := b.sent("POST /repos/someone/app/pulls"); !strings.Contains(pr, "[Expected by the spec](") {

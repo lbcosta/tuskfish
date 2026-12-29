@@ -24,13 +24,13 @@ func TestReadersOnlyInformAboutStyleAndExtras(t *testing.T) {
 	builds := 0
 	good := b.cast["builder"]
 	b.cast["builder"] = func(dir, request string) any { builds++; return good(dir, request) }
-	b.cast["goldfish-converge"] = func(string, string) any {
+	b.cast["code-reviewer"] = func(string, string) any {
 		return divergence{[]codeGap{}, []unasked{
 			{File: "app.go", Behavior: "it also subtracts", SpecLine: "Subtracting."},
 			{File: "app.go", Behavior: "it also logs", SpecLine: "invented words"},
 		}, []note{}}
 	}
-	b.cast["goldfish-standards"] = func(dir, request string) any {
+	b.cast["standards-reviewer"] = func(dir, request string) any {
 		diff, err := workspace.Read(dir, b.Feature.Folder()+"/change.diff")
 		if err != nil || !strings.Contains(diff, "+	"+line) || strings.Contains(diff, "spec.md") || !strings.Contains(request, "- app.go\n") {
 			t.Error(err, diff, request)
@@ -76,7 +76,7 @@ func TestReadersOnlyInformAboutStyleAndExtras(t *testing.T) {
 
 func TestStandardsReaderThatFailsDoesNotStop(t *testing.T) {
 	b := approved(t)
-	b.cast["goldfish-standards"] = func(string, string) any { return "no answer" }
+	b.cast["standards-reviewer"] = func(string, string) any { return "no answer" }
 	if pr := b.pull(); !strings.Contains(pr, "This reading did not run: the answer of the Standards Reviewer is not valid") {
 		t.Error(pr)
 	}

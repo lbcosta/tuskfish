@@ -60,7 +60,7 @@ func (f *Flow) standards(ctx context.Context, in *inspection) (*failure, error) 
 	}
 	request := fmt.Sprintf("Read the change of feature %s, in %s. The spec is in %s. These files changed:\n%s",
 		f.Feature.ID, f.changePath(), f.Feature.Spec(), bullets(changed))
-	got, _, err := agent.Ask[standards](ctx, f.Agents, f.session("goldfish-standards", "goldfish-standards", dir, request))
+	got, _, err := agent.Ask[standards](ctx, f.Agents, f.session("standards-reviewer", "standards-reviewer", dir, request))
 	if invalid, ok := errors.AsType[agent.InvalidError](err); ok {
 		in.skipped = invalid.Error()
 		return nil, nil

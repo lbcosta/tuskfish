@@ -7,9 +7,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 
+	"github.com/lbcosta/tuskfish/internal/workspace"
 	"github.com/lbcosta/tuskfish/templates"
 )
 
@@ -36,19 +38,7 @@ const (
 // Write copies every file of a folder that root does not have yet. It never
 // replaces a file: after the first run, they belong to the project.
 func Write(root, folder string, v Values) (created, kept []string, err error) {
-	dir, err := fs.Sub(templates.Files, folder)
-	if err != nil {
-		return nil, nil, err
-	}
-	err = fs.WalkDir(dir, ".", func(p string, e fs.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
-			return err
-		}
-		text, err := render(dir, p, v)
-		if err != nil {
-			return err
-		}
-		name := realName(p)
+	err = each(folder, v, func(name string, text []byte) error {
 		switch err := create(filepath.Join(root, name), text); {
 		case errors.Is(err, os.ErrExist):
 			kept = append(kept, name)
@@ -60,6 +50,48 @@ func Write(root, folder string, v Values) (created, kept []string, err error) {
 		return nil
 	})
 	return created, kept, err
+}
+
+// owned are the folders of a project whose files that come from the templates
+// stay tuskfish's. Any other file there is the project's.
+var owned = []string{".claude/agents/", ".agents/agents/", ".github/workflows/"}
+
+// Replace writes the current text over the files of tuskfish that the project
+// has with another one, and returns their names. It creates no file.
+func Replace(root string, v Values) (replaced []string, err error) {
+	err = each(Project, v, func(name string, text []byte) error {
+		if !slices.ContainsFunc(owned, func(dir string) bool { return strings.HasPrefix(filepath.ToSlash(name), dir) }) {
+			return nil
+		}
+		old, err := workspace.Read(root, name)
+		if errors.Is(err, os.ErrNotExist) || (err == nil && old == string(text)) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		replaced = append(replaced, name)
+		return workspace.Write(root, name, string(text))
+	})
+	return replaced, err
+}
+
+// each gives every file of a folder of templates, with its name in a project.
+func each(folder string, v Values, do func(name string, text []byte) error) error {
+	dir, err := fs.Sub(templates.Files, folder)
+	if err != nil {
+		return err
+	}
+	return fs.WalkDir(dir, ".", func(p string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		text, err := render(dir, p, v)
+		if err != nil {
+			return err
+		}
+		return do(realName(p), text)
+	})
 }
 
 // realName turns the inert name used in this repository into the name that

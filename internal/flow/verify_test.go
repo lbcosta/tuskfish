@@ -47,7 +47,7 @@ func (b *bench) sent(prefix string) string {
 
 func TestUntilThePullRequest(t *testing.T) {
 	b := approved(t)
-	b.cast["goldfish-converge"] = func(dir, _ string) any {
+	b.cast["code-reviewer"] = func(dir, _ string) any {
 		if _, err := workspace.Read(dir, b.Feature.Folder()+"/red/T-01.log"); err == nil {
 			t.Error("the last reader must not see the logs of the work")
 		}
@@ -136,7 +136,7 @@ func gapTest(name, body string) string {
 func TestGapNeedsAFailingTest(t *testing.T) {
 	b := approved(t)
 	calls := 0
-	b.cast["goldfish-converge"] = func(string, string) any {
+	b.cast["code-reviewer"] = func(string, string) any {
 		if calls++; calls > 1 {
 			return divergence{[]codeGap{}, []unasked{}, []note{}}
 		}

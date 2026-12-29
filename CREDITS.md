@@ -12,7 +12,7 @@
 | `codebase-design` | `planner.md` | One agent compares two designs, only when the interface is new |
 | `to-tickets` | `planner.md` | A script makes the tasks; a wide change stops the feature |
 | `tdd` | `templates/prompts/tests.md`, `builder.md` | Acceptance tests are still all written before the code, by another agent; the quality rules hold for every test |
-| `code-review` | `templates/project/dot-agents/agents/goldfish-converge.md`, `goldfish-standards.md` | Two readings, as in the original. The one about the spec needs a failing test to block; the one about the rules only informs, with up to 5 points |
+| `code-review` | `templates/project/dot-agents/agents/code-reviewer.md`, `standards-reviewer.md` | Two readings, as in the original. The one about the spec needs a failing test to block; the one about the rules only informs, with up to 5 points |
 | `pr` | `internal/flow/ship.go` | A script writes it: the warning comes from the plan and from the files that changed, and before and after come from the recorded test runs |
 | `research` | `planner.md` | Only on sites that the maintainer allowed |
 

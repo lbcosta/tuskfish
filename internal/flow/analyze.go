@@ -43,7 +43,7 @@ func (f *Flow) analyze(ctx context.Context) error {
 	f.say("The Plan Reviewer is checking the spec, the plan, the tasks and the tests...")
 	request := fmt.Sprintf("Analyze feature %s, in %s. Its acceptance tests are the functions whose names start with TestF%s. How each one fails today is in %s/red/.\n\nThe Tester had these rules.\n%s\n\n%s",
 		f.Feature.ID, f.Feature.Folder(), f.Feature.ID, f.Feature.Folder(), prompt("tests.md"), prompt("blocking.md")+"\n\n"+prompt("notes.md"))
-	got, _, err := agent.Ask[analysis](ctx, f.Agents, f.session("goldfish-analyze", "goldfish-analyze", dir, request))
+	got, _, err := agent.Ask[analysis](ctx, f.Agents, f.session("plan-reviewer", "plan-reviewer", dir, request))
 	if err != nil {
 		return err
 	}

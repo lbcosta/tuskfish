@@ -146,7 +146,7 @@ func TestDockerRefusalStopsAtOnce(t *testing.T) {
 
 func gemini(t *testing.T) Session {
 	s := claude(t)
-	s.Agent = "goldfish-spec"
+	s.Agent = "spec-reviewer"
 	if err := os.WriteFile(filepath.Join(s.Dir, "a.go"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestGeminiRefusals(t *testing.T) {
 func TestTheQuotaErrorSaysWhichAccount(t *testing.T) {
 	for agent, want := range map[string]string{
 		"tester":        "the quota of your Claude account ran out, in the session of the Tester",
-		"goldfish-spec": "the quota of your Gemini account ran out, in the session of the Spec Reviewer",
+		"spec-reviewer": "the quota of your Gemini account ran out, in the session of the Spec Reviewer",
 	} {
 		if got := (QuotaError{Agent: agent}).Error(); got != want {
 			t.Errorf("got %q, want %q", got, want)

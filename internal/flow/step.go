@@ -20,7 +20,7 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 	}
 	f.say("\n=== %s", strings.TrimSpace(done))
 	for _, name := range files {
-		f.say("See: %s", f.path(name))
+		f.say("%s", f.path(name)) // alone in its line: a link cut in two does not open
 	}
 	f.say("Next: %s", next)
 	question := f.Ask.Yes

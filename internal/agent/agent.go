@@ -88,11 +88,15 @@ type QuotaError struct {
 }
 
 func (e QuotaError) Error() string {
+	account := "Claude" // here the account matters: the limit is of the login
+	if kindOf(e.Agent).image == sandbox.Gemini {
+		account = "Gemini"
+	}
 	when := ""
 	if !e.Resets.IsZero() {
 		when = ". It comes back on " + e.Resets.Local().Format("Jan 2 at 15:04")
 	}
-	return "the quota ran out during the session of the " + config.Title(e.Agent) + when
+	return "the quota of your " + account + " account ran out, in the session of the " + config.Title(e.Agent) + when
 }
 
 // InvalidError means the session ran but its answer cannot be used.

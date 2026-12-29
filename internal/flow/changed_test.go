@@ -32,7 +32,7 @@ func TestThePauseListsTheFiles(t *testing.T) {
 	for _, title := range []string{"=== The acceptance tests are ready", "=== T-01"} {
 		_, after, _ := strings.Cut(out, title)
 		screen, _, _ := strings.Cut(after, "Next: ")
-		if !strings.Contains(screen, "Files changed:\n  ") || !strings.Contains(screen, ".go  +") || !strings.Contains(screen, "To read every line: git -C ") {
+		if !strings.Contains(screen, "Files changed:\n  ") || !strings.Contains(screen, ".go  +") || !strings.Contains(screen, "git show ") {
 			t.Errorf("%s must list its files:\n%s", title, screen)
 		}
 	}

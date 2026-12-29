@@ -168,7 +168,7 @@ func (f *Flow) reviewed() error {
 	for _, b := range r.Blockers {
 		f.say("Open gap: %s", b)
 	}
-	f.say("\nYour turn: read the spec at %s\nIf it is right: tuskfish approve %s\nTo watch the work and confirm each step: tuskfish approve -step %s", f.path(f.Feature.Spec()), f.Feature.ID, f.Feature.ID)
+	f.say("\nYour turn: read the spec at\n%s\nIf it is right: tuskfish approve %s\nTo watch the work and confirm each step: tuskfish approve -step %s", f.path(f.Feature.Spec()), f.Feature.ID, f.Feature.ID)
 	return nil
 }
 
@@ -272,7 +272,7 @@ func (f *Flow) approveNext(ctx context.Context) error {
 func (f *Flow) sayGlossary(ctx context.Context) error {
 	changed, err := f.changed(ctx, glossary)
 	if changed {
-		f.say("It also changes the project's glossary: %s", f.path(glossary))
+		f.say("It also changes the project's glossary:\n%s", f.path(glossary))
 	}
 	return err
 }

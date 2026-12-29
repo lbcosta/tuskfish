@@ -197,3 +197,14 @@ func TestGeminiRefusals(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestTheQuotaErrorSaysWhichAccount(t *testing.T) {
+	for agent, want := range map[string]string{
+		"tester":        "the quota of your Claude account ran out, in the session of the Tester",
+		"goldfish-spec": "the quota of your Gemini account ran out, in the session of the Spec Reviewer",
+	} {
+		if got := (QuotaError{Agent: agent}).Error(); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}

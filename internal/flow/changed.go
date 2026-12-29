@@ -28,7 +28,7 @@ func (f *Flow) change(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return "\n" + changedFiles(kinds, counts, f.Feature.Folder()+"/") +
-		"To read every line: git -C " + f.Feature.Tree + " show " + head[:min(7, len(head))], nil
+		"To read every line, from the project's folder: git show " + head[:min(7, len(head))], nil
 }
 
 // changedFiles joins the two lists of git, which come in the same order. What

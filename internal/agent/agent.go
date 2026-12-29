@@ -167,7 +167,7 @@ func (r *Runner) box(ctx context.Context, kind agentKind, s Session, home string
 	}
 	image, err := r.Containers.Image(ctx, cmp.Or(s.Image, kind.image))
 	b := sandbox.Box{
-		Image: image, Net: sandbox.Agents, Sites: s.Sites, Timeout: time.Duration(s.Minutes) * time.Minute,
+		Name: s.Agent, Image: image, Net: sandbox.Agents, Sites: s.Sites, Timeout: time.Duration(s.Minutes) * time.Minute,
 		Mounts:  append(append(s.workspace(), sandbox.Mount{Host: home, Path: sandbox.Home}), s.Mounts...),
 		Secrets: map[string]string{},
 	}

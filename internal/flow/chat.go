@@ -90,7 +90,7 @@ func (i Interview) open(ctx context.Context, home string, mounts []sandbox.Mount
 		"--setting-sources", "project", "--strict-mcp-config",
 	}, args...)
 	return i.Docker.Run(ctx, sandbox.Box{
-		Image: image, Net: sandbox.Agents, Terminal: true, Command: command, Env: i.Env,
+		Name: "interview", Image: image, Net: sandbox.Agents, Terminal: true, Command: command, Env: i.Env,
 		Mounts:  append(mounts, sandbox.Mount{Host: home, Path: sandbox.Home}, sandbox.Mount{Host: plugin, Path: pluginPath, ReadOnly: true}),
 		Secrets: map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": token},
 		Stdin:   os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,

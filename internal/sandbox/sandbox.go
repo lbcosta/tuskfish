@@ -51,6 +51,7 @@ type Mount struct {
 
 // Box describes one container run.
 type Box struct {
+	Name     string // who works in it, for whoever looks at `docker ps`; the image, if empty
 	Image    string
 	Net      Net
 	Mounts   []Mount
@@ -108,7 +109,7 @@ func (d Docker) Run(ctx context.Context, b Box) error {
 		ctx, cancel = context.WithTimeout(ctx, b.Timeout)
 		defer cancel()
 	}
-	name := "tuskfish-" + strings.ToLower(rand.Text()[:12])
+	name := b.name()
 	cmd := exec.CommandContext(ctx, "docker", b.args(name)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = b.Stdin, b.Stdout, b.Stderr
 	cmd.Env = os.Environ()
@@ -136,6 +137,17 @@ func (d Docker) Run(ctx context.Context, b Box) error {
 		return ctx.Err()
 	}
 	return explain(err)
+}
+
+// name says who works in the container and never repeats.
+func (b Box) name() string {
+	who := b.Name
+	if who == "" {
+		image, _, _ := strings.Cut(b.Image, ":")
+		who, _ = strings.CutPrefix(image, "tuskfish-")
+		who = who[strings.LastIndex(who, "/")+1:]
+	}
+	return "tuskfish-" + who + "-" + strings.ToLower(rand.Text()[:6])
 }
 
 func explain(err error) error {

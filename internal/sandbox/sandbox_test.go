@@ -73,3 +73,56 @@ func TestTimeoutBeforeTheContainerExists(t *testing.T) {
 		t.Error(err, time.Since(start))
 	}
 }
+
+func TestSitesGoThroughAFilterOfTheirOwn(t *testing.T) {
+	a := strings.Join(Box{Image: "i", Net: Agents, proxy: "own"}.args("n"), " ")
+	if strings.LastIndex(a, "HTTPS_PROXY=http://own:3128") < strings.LastIndex(a, "HTTPS_PROXY=http://"+proxy+":3128") {
+		t.Error("the last value wins, and it must be the run's own filter:", a)
+	}
+	if _, _, err := (Docker{}).openSites(t.Context(), []string{"go.dev\nevil.com"}, 0); err == nil {
+		t.Error("a line break would add a host that nobody allowed")
+	}
+}
+
+func TestNoAgentChangesTheListOfSites(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "docs"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "docs/allowed-sites.md"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(Workspace(dir, Protected), Mount{filepath.Join(dir, "docs/allowed-sites.md"), Work + "/docs/allowed-sites.md", true}) {
+		t.Error("the list must be read-only for whoever writes in the project")
+	}
+}
+
+// The filter answers 403 to a host outside the list. Any other answer means
+// that it let the request through, even where the test has no internet.
+func TestOnlyTheRunWithSitesReachesThem(t *testing.T) {
+	d := needDocker(t)
+	if err := d.EnsureNetwork(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(host string, allowed ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		_ = d.Run(t.Context(), Box{
+			Image: "buildpack-deps:bookworm-curl", Net: Agents, Sites: allowed, Stdout: &out, Timeout: time.Minute,
+			Command: []string{"curl", "-s", "-m", "20", "-o", "/dev/null", "-w", "%{http_connect}", "https://" + host},
+		})
+		return out.String()
+	}
+	if got := ask("example.com", "example.com"); got == "403" || got == "000" || got == "" {
+		t.Error("an allowed site was refused:", got)
+	}
+	for _, c := range [][]string{{"example.com"}, {"example.org", "example.com"}, {"www.example.com", "example.com"}} {
+		if got := ask(c[0], c[1:]...); got != "403" {
+			t.Errorf("%v: the filter answered %s", c, got)
+		}
+	}
+	left, _ := d.output(t.Context(), "ps", "--all", "--quiet", "--filter", "name="+proxy+"-")
+	if left != "" {
+		t.Error("a filter outlived its run:", left)
+	}
+}

@@ -43,8 +43,8 @@ func (f *Flow) stop(next, format string, args ...any) error {
 	return Stop{Reason: fmt.Sprintf(format, args...), Next: "tuskfish " + next + " " + f.Feature.ID}
 }
 
-// spec reads and hashes the spec and the expected diagrams, which are
-// approved together.
+// spec reads and hashes the spec, the expected diagrams and the glossary, which
+// are approved together.
 func (f *Flow) spec() (spec.Spec, string, error) {
 	text, err := workspace.Read(f.Feature.Tree, f.Feature.Spec())
 	if errors.Is(err, fs.ErrNotExist) {
@@ -63,12 +63,13 @@ func (f *Flow) spec() (spec.Spec, string, error) {
 
 func (f *Flow) specFiles() ([]string, error) {
 	files := []string{f.Feature.Spec()}
-	diagrams := f.Feature.Folder() + "/diagrams.md"
-	_, err := workspace.Read(f.Feature.Tree, diagrams)
-	if err == nil {
-		files = append(files, diagrams)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+	for _, name := range []string{f.Feature.Folder() + "/diagrams.md", glossary} {
+		_, err := workspace.Read(f.Feature.Tree, name)
+		if err == nil {
+			files = append(files, name)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
 	}
 	return files, nil
 }
@@ -86,12 +87,18 @@ func (f *Flow) session(name, step, dir, prompt string) agent.Session {
 	}
 }
 
-// rules returns the constitution and AGENTS.md. Claude Code does not load
+// glossary holds the project's names. It may not exist in an older project.
+const glossary = "GLOSSARY.md"
+
+// rules returns the constitution, AGENTS.md and the glossary. Claude Code does not load
 // AGENTS.md when --agent is used, so they go in the request itself.
 func rules(dir string) (string, error) {
 	var b strings.Builder
-	for _, name := range []string{"constitution.md", "AGENTS.md"} {
+	for _, name := range []string{"constitution.md", "AGENTS.md", glossary} {
 		text, err := workspace.Read(dir, name)
+		if name == glossary && errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return "", fmt.Errorf("could not read %s: %w", name, err)
 		}

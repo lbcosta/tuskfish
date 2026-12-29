@@ -276,6 +276,6 @@ func (c *CLI) background(id, log string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	c.say("Approved. The work goes on by itself, even with the terminal closed.\nTo follow it: tail -f %s\n", log)
+	c.say("Noted. The work goes on by itself, even with the terminal closed.\nTo follow it: tail -f %s\n", log)
 	return cmd.Process.Release()
 }

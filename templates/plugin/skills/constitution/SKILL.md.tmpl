@@ -1,6 +1,12 @@
 ---
 name: constitution
 description: Interviews the maintainer and writes or changes the project's constitution.
+metadata:
+  credits:
+    skill: grilling, domain-modeling
+    author: Matt Pocock
+    license: MIT
+    url: "https://github.com/mattpocock/skills"
 ---
 Interview the maintainer and write `constitution.md`, the principles that rule everything agents do in this project. Talk in Brazilian Portuguese. Write the file in English. Only `constitution.md` and `docs/adr/` are kept when the session ends.
 
@@ -8,7 +14,11 @@ If `constitution.md` exists, ask what should change, edit it in place, and write
 
 ## Interview
 
-Read the project first, then ask one question at a time, with your recommended answer. Question choices that conflict with each other. Cover:
+Read the project first.
+
+{{.Interview}}
+
+Cover:
 
 1. Purpose: what the application is and who uses it.
 2. Stack: language, framework, storage, and what is ruled out.

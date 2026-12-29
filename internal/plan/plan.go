@@ -7,23 +7,29 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/lbcosta/tuskfish/internal/sites"
 	"github.com/lbcosta/tuskfish/internal/spec"
 )
 
 // Plan is what the plan agent answers.
 type Plan struct {
-	Approach  string     `json:"approach" doc:"Technical approach, in English, as Markdown without a title."`
-	Summary   string     `json:"summary" doc:"In English. Summary for the maintainer, at most 8 short plain lines: what will be built, what data or API changes, what is hard to undo."`
-	Seams     []Seam     `json:"seams" doc:"Points of the code where the tests plug in."`
-	Criteria  []Row      `json:"criteria" doc:"One row per acceptance criterion."`
-	Upkeep    []Upkeep   `json:"upkeep" doc:"Refactors and chores needed before the criteria. Usually empty."`
-	Packages  []Package  `json:"packages" doc:"Packages the project does not use yet. Usually empty."`
-	MCPs      []string   `json:"mcps" doc:"MCP servers the agents would need. Usually empty."`
-	TieBreaks []TieBreak `json:"tie_breaks" doc:"Choices between two good options, and the tenet that decided each one."`
-	DataModel string     `json:"data_model" doc:"Entities, fields, relations and migrations, in English, as Markdown. Empty if stored data does not change."`
-	Contracts []File     `json:"contracts" doc:"API contracts in the API's standard format. Empty if no API changes."`
-	ADRs      []ADR      `json:"adrs" doc:"Only decisions that are hard to reverse. Usually empty."`
-	Research  string     `json:"research" doc:"Alternatives, sources and conclusion, in English, as Markdown. Empty if nothing was researched."`
+	Approach   string     `json:"approach" doc:"Technical approach, in English, as Markdown without a title: what each module gains, how the parts talk to each other and how to test at each seam."`
+	Summary    string     `json:"summary" doc:"In English. Summary for the maintainer, at most 8 short plain lines: what will be built, what data or API changes, what is hard to undo."`
+	Seams      []Seam     `json:"seams" doc:"Points of the code where the tests plug in."`
+	Designs    []Design   `json:"designs" doc:"One entry for each new interface or data structure, with the two designs you compared. Empty if everything already exists."`
+	Notes      []Answer   `json:"notes" doc:"One answer for each technical note of the maintainer in the request. Empty if there is none."`
+	Criteria   []Row      `json:"criteria" doc:"One row per acceptance criterion."`
+	Upkeep     []Upkeep   `json:"upkeep" doc:"Refactors and chores needed before the criteria. Usually empty."`
+	Packages   []Package  `json:"packages" doc:"Packages the project does not use yet. Usually empty."`
+	MCPs       []string   `json:"mcps" doc:"MCP servers the agents would need. Usually empty."`
+	TieBreaks  []TieBreak `json:"tie_breaks" doc:"Choices between two good options, and the tenet that decided each one."`
+	DataModel  string     `json:"data_model" doc:"Entities, fields, relations and migrations, in English, as Markdown. Empty if stored data does not change."`
+	Contracts  []File     `json:"contracts" doc:"API contracts in the API's standard format. Empty if no API changes."`
+	ADRs       []ADR      `json:"adrs" doc:"Only decisions that are hard to undo, that would surprise whoever reads the code, and that had a real alternative. Usually empty."`
+	HardToUndo []string   `json:"hard_to_undo" doc:"In English. Decisions that are hard to undo and have no ADR. Usually empty."`
+	WideChange string     `json:"wide_change" doc:"In English. One mechanical change across the whole code that must reach main in a pull request of its own before this feature. Almost always empty."`
+	Research   string     `json:"research" doc:"What you read on the sites, in English, as Markdown, with the address of the source beside each claim. Empty if you opened no site."`
+	Lookups    []Lookup   `json:"lookups" doc:"Only when the plan depends on a site that the request does not list. Then leave every other field empty. Usually empty."`
 }
 
 // Seam is an interface with its own ID.
@@ -31,6 +37,35 @@ type Seam struct {
 	ID        string   `json:"id" doc:"SEAM-01, SEAM-02..."`
 	Interface string   `json:"interface" doc:"Public function, endpoint or component."`
 	Files     []string `json:"files" doc:"Files where the Builder should work."`
+	New       bool     `json:"new" doc:"True if the interface does not exist in the code yet."`
+}
+
+// Design records the two ways the Planner compared for something new.
+type Design struct {
+	For    string `json:"for" doc:"ID of the seam, or the name of the data structure."`
+	First  string `json:"first" doc:"In English, one or two sentences."`
+	Second string `json:"second" doc:"In English. A really different design, not a variation."`
+	Choice string `json:"choice" doc:"In English. Which one, and why."`
+}
+
+// Answer is what the Planner did with a technical note of the maintainer.
+type Answer struct {
+	Note     string `json:"note" doc:"ID, such as NOTE-01."`
+	Followed bool   `json:"followed"`
+	Reason   string `json:"reason" doc:"In English. How the plan follows it or, if refused, the concrete reason."`
+	Text     string `json:"text" doc:"The note, word for word."`
+}
+
+// Lookup is a question that only a site can answer.
+type Lookup struct {
+	Question string `json:"question" doc:"In English, one sentence."`
+	Sites    []Site `json:"sites" doc:"The sites that own the answer, each as an exact host: go.dev."`
+}
+
+// Site is a proposal for the list of allowed sites.
+type Site struct {
+	Host string `json:"host"`
+	Why  string `json:"why" doc:"In English. What the site is and why it is the primary source."`
 }
 
 // Row links a criterion to its seam.
@@ -78,8 +113,103 @@ var (
 	fileName = regexp.MustCompile(`^[A-Za-z0-9][\w.-]*$`)
 )
 
-// Problems lists what the plan agent must fix.
-func (p Plan) Problems(s spec.Spec) []string {
+// Given is what the plan answers to.
+type Given struct {
+	Spec    spec.Spec
+	Notes   []spec.Note
+	Sites   []string // allowed
+	Refused []string // sites the maintainer refused
+}
+
+// Problems lists what the plan agent must fix. A plan that asks for sites is
+// not a plan yet, so only the request is checked.
+func (p Plan) Problems(g Given) []string {
+	if len(p.Lookups) > 0 {
+		return p.lookupProblems(g)
+	}
+	return slices.Concat(p.textProblems(), p.seamProblems(), p.designProblems(), p.noteProblems(g.Notes), p.tableProblems(g.Spec), p.cycle(), p.researchProblems(g.Sites))
+}
+
+func (p Plan) lookupProblems(g Given) []string {
+	var out []string
+	missing := false
+	for _, l := range p.Lookups {
+		for _, s := range l.Sites {
+			switch {
+			case !sites.Valid(s.Host):
+				out = append(out, fmt.Sprintf("%q in lookups must be one exact host, such as go.dev", s.Host))
+			case slices.Contains(g.Refused, s.Host):
+				out = append(out, s.Host+" was refused by the maintainer. Plan without it, or propose another site")
+			case !slices.Contains(g.Sites, s.Host):
+				missing = true
+			}
+		}
+	}
+	if !missing && len(out) == 0 {
+		out = append(out, "every site in lookups is already allowed. Read them and write the plan")
+	}
+	return out
+}
+
+func (p Plan) designProblems() []string {
+	var out []string
+	compared := map[string]bool{}
+	for _, d := range p.Designs {
+		if blank(d.For, d.First, d.Second, d.Choice) {
+			out = append(out, fmt.Sprintf("the design of %q lacks one of the two options or the choice", d.For))
+		}
+		compared[d.For] = true
+	}
+	for _, s := range p.Seams {
+		if s.New && !compared[s.ID] {
+			out = append(out, s.ID+" is new and has no entry in designs with two options compared")
+		}
+	}
+	return out
+}
+
+func (p Plan) noteProblems(notes []spec.Note) []string {
+	var out []string
+	answered := map[string]int{}
+	for _, a := range p.Notes {
+		answered[a.Note]++
+		if blank(a.Reason) {
+			out = append(out, "the answer to "+a.Note+" has no reason")
+		}
+		if !slices.ContainsFunc(notes, func(n spec.Note) bool { return n.ID == a.Note }) {
+			out = append(out, a.Note+" is not a note of the maintainer")
+		}
+	}
+	for _, n := range notes {
+		if answered[n.ID] != 1 {
+			out = append(out, fmt.Sprintf("%s needs one answer in notes, and has %d", n.ID, answered[n.ID]))
+		}
+	}
+	return out
+}
+
+func (p Plan) researchProblems(allowed []string) []string {
+	if blank(p.Research) {
+		return nil
+	}
+	linked := sites.Linked(p.Research)
+	if len(linked) == 0 {
+		return []string{"research gives no address of a source"}
+	}
+	var out []string
+	for _, h := range linked {
+		if !slices.Contains(allowed, h) {
+			out = append(out, "research cites "+h+", which is not in the list of allowed sites")
+		}
+	}
+	return out
+}
+
+func blank(texts ...string) bool {
+	return slices.ContainsFunc(texts, func(s string) bool { return strings.TrimSpace(s) == "" })
+}
+
+func (p Plan) textProblems() []string {
 	var out []string
 	for name, v := range map[string]string{"approach": p.Approach, "summary": p.Summary} {
 		if strings.TrimSpace(v) == "" {
@@ -92,7 +222,7 @@ func (p Plan) Problems(s spec.Spec) []string {
 			out = append(out, fmt.Sprintf("contract name %q must be a plain file name", c.Name))
 		}
 	}
-	return append(append(append(out, p.seamProblems()...), p.tableProblems(s)...), p.cycle()...)
+	return out
 }
 
 func (p Plan) seamProblems() []string {
@@ -170,12 +300,37 @@ func (p Plan) NeedsApproval(allowedMCPs []string) []string {
 	for _, a := range p.ADRs {
 		out = append(out, "records a decision that is hard to undo: "+a.Title)
 	}
+	for _, d := range p.HardToUndo {
+		out = append(out, "makes a decision that is hard to undo: "+d)
+	}
 	for _, k := range p.Packages {
 		out = append(out, "brings a new package: "+k.Path)
 	}
 	for _, m := range p.MCPs {
 		if !slices.Contains(allowedMCPs, m) {
 			out = append(out, "asks for an MCP outside the project's list: "+m)
+		}
+	}
+	return out
+}
+
+// Quote puts the maintainer's own words in the answers, whatever the agent wrote.
+func (p Plan) Quote(notes []spec.Note) {
+	for i, a := range p.Notes {
+		for _, n := range notes {
+			if n.ID == a.Note {
+				p.Notes[i].Text = n.Text
+			}
+		}
+	}
+}
+
+// RefusedNotes lists the notes that the plan does not follow, and why.
+func (p Plan) RefusedNotes() []string {
+	var out []string
+	for _, a := range p.Notes {
+		if !a.Followed {
+			out = append(out, fmt.Sprintf("%s: %s Reason: %s", a.Note, a.Text, a.Reason))
 		}
 	}
 	return out

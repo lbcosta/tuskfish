@@ -29,7 +29,7 @@ const usageText = `tuskfish: takes a feature from the request to the pull reques
   tuskfish chat                starts a feature and opens the spec interview
   tuskfish chat 001            goes back to the interview of feature 001
   tuskfish check 001           checks the spec and asks Gemini to read it
-  tuskfish approve 001         approves the spec, or the plan, and goes on
+  tuskfish approve 001         approves the spec, the sites to research or the plan
   tuskfish run 001             moves the feature on, or resumes where it stopped
 
 Only for measured features:

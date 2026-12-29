@@ -31,7 +31,7 @@ type Interview struct {
 }
 
 // Spec opens, or resumes, the interview that writes a feature's spec. The
-// container can write only in the feature's folder.
+// container can write only in the feature's folder and in the glossary.
 func (i Interview) Spec(ctx context.Context, f *feature.Feature) error {
 	folder := filepath.Join(f.Tree, filepath.FromSlash(f.Folder()))
 	for _, d := range []string{folder, ReviewDir(f)} {
@@ -39,8 +39,15 @@ func (i Interview) Spec(ctx context.Context, f *feature.Feature) error {
 			return err
 		}
 	}
+	// A file can only be mounted if it exists.
+	if _, err := workspace.Read(f.Tree, glossary); errors.Is(err, fs.ErrNotExist) {
+		if err := workspace.Write(f.Tree, glossary, "# Glossary\n"); err != nil {
+			return err
+		}
+	}
 	mounts := []sandbox.Mount{
 		{Host: f.Tree, Path: sandbox.Work, ReadOnly: true},
+		{Host: filepath.Join(f.Tree, glossary), Path: sandbox.Work + "/" + glossary},
 		{Host: folder, Path: sandbox.Work + "/" + f.Folder()},
 		{Host: ReviewDir(f), Path: "/review", ReadOnly: true},
 	}

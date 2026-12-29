@@ -14,6 +14,11 @@ For the user: each expense in the list can now be deleted, and the total adjusts
 - CON-02: Two expenses may have the same description and the same value. Deleting one does not delete the other.
 - CON-03: Expenses recorded before this feature can also be deleted.
 
+## Out of scope
+
+- Bringing back a deleted expense.
+- Changing an expense.
+
 ## Acceptance criteria
 
 - AC-01 (US-01, functional): Each expense in the list has a button "Apagar". With Pão 7,50 and Leite 5,00, recorded in this order, deleting Pão leaves the list with only "Leite: R$ 5,00" and shows "Total: R$ 5,00". When the app is opened again, it stays like that.

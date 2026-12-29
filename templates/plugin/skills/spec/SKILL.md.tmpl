@@ -2,23 +2,31 @@
 name: spec
 description: Interviews the maintainer and writes the spec of a feature.
 argument-hint: specs folder of the feature
+metadata:
+  credits:
+    skill: grilling, domain-modeling, to-spec
+    author: Matt Pocock
+    license: MIT
+    url: "https://github.com/mattpocock/skills"
 ---
-Interview the maintainer and write the spec of one feature in `$ARGUMENTS/spec.md`. Talk with the maintainer in Brazilian Portuguese, in plain words. Write the spec in English, in plain words too, and keep the texts of the application's screens in Brazilian Portuguese, between quotes, exactly as the user will see them. You can write only inside `$ARGUMENTS`; the rest of the project is read-only.
+Interview the maintainer and write the spec of one feature in `$ARGUMENTS/spec.md`. Talk with the maintainer in Brazilian Portuguese, in plain words. Write the spec in English, in plain words too, and keep the texts of the application's screens in Brazilian Portuguese, between quotes, exactly as the user will see them. You can write only inside `$ARGUMENTS` and in `GLOSSARY.md`; the rest of the project is read-only.
 
-If `$ARGUMENTS/spec.md` exists, continue from it. If `/review/spec.md` exists, an independent reviewer read the spec and found gaps: read it, settle each gap with the maintainer, and update the spec.
+If `$ARGUMENTS/spec.md` exists, continue from it. If `/review/spec.md` exists, an independent reader went through the spec: see "Answer the reader" first.
 
 ## Interview
 
-1. Read `constitution.md`, `AGENTS.md` and the code the feature touches. Do not ask what they already answer.
-2. Ask for the goal first: what problem this solves, and for whom.
-3. Then look for gaps, one question at a time, with your recommended answer: edge cases, empty states, errors, limits, what happens to existing data, who may do it, and the security risks of the OWASP Top 10 that apply.
-4. Question premises. If the request contradicts itself, the constitution or an earlier feature, say so.
-5. Write each answer into the spec as soon as you have it. A decision that stays only in the conversation is lost: whoever plans, tests and builds reads only the spec.
-6. Stop when every acceptance criterion can be verified by someone who was not here.
+Read `constitution.md`, `AGENTS.md`, `GLOSSARY.md` and the code the feature touches. Do not ask what they already answer.
 
-## Format
+{{.Interview}}
 
-Keep these labels exactly, because a script reads them:
+- The first round is about the goal: what problem this solves, and for whom.
+- Then cover edge cases, empty states, errors, limits, what happens to existing data, who may do it, what stays out, and the security risks of the OWASP Top 10 that apply.
+- Write each answer into the spec as soon as you have it. A decision that stays only in the conversation is lost: whoever plans, tests and builds reads only the files.
+- Every acceptance criterion must be verifiable by someone who was not here.
+
+## Spec format
+
+Keep these labels and headings exactly, because a script reads them:
 
 ```
 # Title of the feature
@@ -35,6 +43,10 @@ For the user: one line without jargon with what changes for whoever uses it. It 
 
 - CON-01: ...
 
+## Out of scope
+
+- What someone could expect from this feature and will not get.
+
 ## Acceptance criteria
 
 - AC-01 (US-01, functional): ...
@@ -42,10 +54,50 @@ For the user: one line without jargon with what changes for whoever uses it. It 
 ```
 
 - At most {{.MaxCriteria}} criteria. If it needs more, propose splitting the feature in two.
+- "Out of scope" is mandatory. If nothing was left out, ask the maintainer to confirm it and write "Nothing was left out."
 - A functional criterion becomes an automated test. State the starting data, the action and the exact result: texts, numbers, status codes.
 - A refusal says the exact message and that nothing changed.
 - A criterion that is not functional names the step that measures it: `static`, `dependencies`, `security`, `convergence` or `measurement`.
 - No technical detail: no file, function, package or database names.
+
+## Technical notes
+
+When the maintainer makes a technical choice, keep it out of the spec and write it in `$ARGUMENTS/technical-notes.md`, one line each, in English:
+
+```
+- NOTE-01: Keep the list in the same JSON file.
+```
+
+Write only what they said, never your own ideas. The Planner answers each note and may refuse one, with a reason. The file goes away once the plan is decided.
+
+## Glossary
+
+`GLOSSARY.md` gives each concept of this project one name. When a term is settled, write it there at once, in this format:
+
+```
+**Expense** (screen: "Gasto"): Money that left the account on one day.
+_Avoid_: Cost, spending
+```
+
+- The bold name is English and is the one used in the code. `screen` is the word that the user reads, in Portuguese; leave it out if no screen shows it.
+- Say what it is, in one or two sentences, not how it works. Only concepts of this project, no general programming terms.
+- Use these names in the spec. If the maintainer uses a word against the glossary, say so and settle which one is right.
+
+## Answer the reader
+
+`/review/spec.md` says what an independent reader understood from the spec, and the gaps they found. They never saw this conversation.
+
+First compare what they understood with what the maintainer wants. A wrong understanding is a defect of the text, even without a gap: fix the text. Then give each gap one answer:
+
+- **Fix:** the gap is real. Settle it with the maintainer if it needs a decision, and change the spec.
+- **Contest:** the gap is wrong, and a file that the reader had proves it. Add a line to `$ARGUMENTS/contested.md` with the gap, the file and the exact words that prove it:
+
+  ```
+  - GAP-01: AGENTS.md: "Every refusal answers 422"
+  ```
+
+  The reader had `constitution.md`, `AGENTS.md`, `GLOSSARY.md`, the spec and the code. "It was intentional" is not proof. If the reader misunderstood the text, do not contest: fix it. You wrote the spec, and wanting to defend it is not a reason. The maintainer confirms each contest in `tuskfish check`, and a confirmed one does not come back.
+- **Ask:** you cannot tell, or the proof is something the reader could not see. Take it to the maintainer.
 
 ## Diagrams
 
@@ -53,4 +105,4 @@ If the feature changes a process or the states of an entity, write the expected 
 
 ## End
 
-Show a short summary in Brazilian Portuguese: the goal, the criteria and what was left out. Then tell the maintainer to leave with `/exit` and run `tuskfish check {{.ID}}`.
+Show a short summary in Brazilian Portuguese: the goal, the criteria, what stays out, the technical notes and the new terms. After the maintainer confirms, tell them to leave with `/exit` and run `tuskfish check {{.ID}}`.

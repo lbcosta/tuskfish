@@ -56,10 +56,13 @@ func fakeProject(dir string) error {
 	for _, p := range sandbox.Protected {
 		path := filepath.Join(dir, p)
 		if filepath.Ext(p[1:]) == "" { // a folder
-			if err := os.Mkdir(path, 0o750); err != nil {
+			if err := os.MkdirAll(path, 0o750); err != nil {
 				return err
 			}
 			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			return err
 		}
 		if err := os.WriteFile(path, []byte("x\n"), 0o600); err != nil {
 			return err

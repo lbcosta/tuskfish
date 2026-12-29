@@ -24,6 +24,7 @@ type Criterion struct {
 type Spec struct {
 	Title, Goal, ForUser string
 	Stories, Constraints []string // IDs
+	OutOfScope           string
 	Criteria             []Criterion
 	broken               []string
 }
@@ -38,18 +39,27 @@ var (
 func Parse(text string) Spec {
 	var s Spec
 	current := -1 // criterion that continues on the next lines
+	section := ""
 	for line := range strings.Lines(text) {
 		line = strings.TrimRight(line, "\r\n ")
 		if m := item.FindStringSubmatch(line); m != nil {
 			current = s.add(m[2], m[1], m[3])
 			continue
 		}
+		if strings.HasPrefix(line, "#") {
+			section = strings.ToLower(strings.TrimSpace(strings.TrimLeft(line, "#")))
+		}
 		if line == "" || strings.HasPrefix(line, "#") {
 			current = -1
+			s.header(line)
+			continue
 		}
 		if current >= 0 {
 			s.Criteria[current].Text += "\n" + line
 			continue
+		}
+		if section == "out of scope" {
+			s.OutOfScope = strings.TrimSpace(s.OutOfScope + "\n" + line)
 		}
 		s.header(line)
 	}
@@ -112,7 +122,7 @@ func (s *Spec) mark(c *Criterion, part string) {
 // Problems lists what stops the spec from being reviewed.
 func (s Spec) Problems(maxCriteria int) []string {
 	p := slices.Clone(s.broken)
-	for name, v := range map[string]string{"the title": s.Title, `the line "Goal:"`: s.Goal, `the line "For the user:"`: s.ForUser} {
+	for name, v := range map[string]string{"the title": s.Title, `the line "Goal:"`: s.Goal, `the line "For the user:"`: s.ForUser, `the section "## Out of scope" with its text. If nothing was left out, say so there`: s.OutOfScope} {
 		if v == "" {
 			p = append(p, "missing "+name)
 		}

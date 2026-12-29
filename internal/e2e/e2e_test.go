@@ -76,6 +76,7 @@ func TestFeature(t *testing.T) {
 	spec, err := sample.ReadFile("sample/spec.md")
 	must(t, err)
 	must(t, workspace.Write(f.Tree, f.Spec(), string(spec)))
+	must(t, workspace.Write(f.Tree, f.Folder()+"/technical-notes.md", "- NOTE-01: Keep the data in the same JSON file.\n- NOTE-02: Store the expenses in PostgreSQL too.\n"))
 
 	run := &flow.Flow{
 		Feature: f, Config: cfg, Out: t.Output(), Ask: ask.New(strings.NewReader(strings.Repeat("yes\n", 5)), t.Output()),

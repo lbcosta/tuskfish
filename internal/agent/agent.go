@@ -47,9 +47,10 @@ type Session struct {
 	Tools    []string // Claude only
 	Model    config.Model
 	Minutes  int
-	Turns    int    // Claude only
-	Home     string // kept between sessions when set; needed to resume
-	Resume   string // session to continue
+	Turns    int      // Claude only
+	Home     string   // kept between sessions when set; needed to resume
+	Resume   string   // session to continue
+	Sites    []string // hosts the agent may open, besides the ones it needs to work
 }
 
 // Outcome is what a session left behind, valid or not.
@@ -162,7 +163,7 @@ func (r *Runner) box(ctx context.Context, kind agentKind, s Session, home string
 	}
 	image, err := r.Containers.Image(ctx, kind.image)
 	b := sandbox.Box{
-		Image: image, Net: sandbox.Agents, Timeout: time.Duration(s.Minutes) * time.Minute,
+		Image: image, Net: sandbox.Agents, Sites: s.Sites, Timeout: time.Duration(s.Minutes) * time.Minute,
 		Mounts:  append(s.workspace(), sandbox.Mount{Host: home, Path: sandbox.Home}),
 		Secrets: map[string]string{},
 	}

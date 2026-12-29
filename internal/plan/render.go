@@ -46,6 +46,18 @@ func (p Plan) document(title string) string {
 			add("- %s\n", oneLine(l))
 		}
 	}
+	section("Wide change needed first", nonEmpty(strings.TrimSpace(p.WideChange)))
+	section("New interfaces and structures", each(p.Designs, func(d Design) string {
+		return d.For + ". One way: " + d.First + " Another way: " + d.Second + " Choice: " + d.Choice
+	}))
+	section("Technical notes of the maintainer", each(p.Notes, func(a Answer) string {
+		verdict := "refused"
+		if a.Followed {
+			verdict = "followed"
+		}
+		return a.Note + " (" + verdict + "): " + a.Text + " Answer: " + a.Reason
+	}))
+	section("Hard to undo, without an ADR", p.HardToUndo)
 	section("Refactors and chores", each(p.Upkeep, func(u Upkeep) string { return u.Type + " (" + u.Seam + "): " + u.Goal }))
 	section("New packages", each(p.Packages, func(k Package) string { return k.Path + " " + k.Version + ": " + k.Reason }))
 	section("MCP servers", p.MCPs)

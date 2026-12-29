@@ -20,6 +20,10 @@ For the user: an expense can be corrected.
 
 - CON-01: Only the last one.
 
+## Out of scope
+
+- Correcting older ones.
+
 ## Acceptance criteria
 
 - AC-01 (US-01, functional): Shows "Salvar" (with quotes).
@@ -43,6 +47,8 @@ func TestGoodSpec(t *testing.T) {
 func TestBadSpecs(t *testing.T) {
 	for want, change := range map[string][2]string{
 		"For the user":         {"For the user:", "For whoever uses it:"},
+		"Out of scope":         {"## Out of scope", "## Left out"},
+		"section \"## Out":     {"- Correcting older ones.", ""},
 		"US-09":                {"(US-01, functional)", "(US-09, functional)"},
 		"unknown":              {"non-functional: security", "non-functional: faith"},
 		"does not say whether": {"(US-01, functional)", "(US-01)"},
@@ -61,5 +67,15 @@ func TestBadSpecs(t *testing.T) {
 	}
 	if len(Parse("").Problems(9)) == 0 {
 		t.Error("an empty spec passed")
+	}
+}
+
+func TestNotes(t *testing.T) {
+	notes, p := Notes("# Notes\n\n- NOTE-01: Keep the JSON file.\n- NOTE-02: No goroutines.\n")
+	if len(p) > 0 || !slices.Equal(notes, []Note{{"NOTE-01", "Keep the JSON file."}, {"NOTE-02", "No goroutines."}}) {
+		t.Error(notes, p)
+	}
+	if _, p := Notes("Keep the file.\n- NOTE-01: a\n- NOTE-01: b\n"); len(p) != 2 {
+		t.Error("a loose line and a repeated ID must be refused:", p)
 	}
 }

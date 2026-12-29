@@ -20,6 +20,12 @@ type Values struct {
 	MaxCriteria int    // plugin
 }
 
+// Interview is the way both interviews ask. A template calls it by name.
+func (Values) Interview() (string, error) {
+	b, err := fs.ReadFile(templates.Files, "prompts/interview.md")
+	return strings.TrimSpace(string(b)), err
+}
+
 // Folders of templates that Write can copy.
 const (
 	Project = "project"

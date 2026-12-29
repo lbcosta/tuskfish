@@ -12,7 +12,6 @@ import (
 
 	"github.com/lbcosta/tuskfish/internal/agent"
 	"github.com/lbcosta/tuskfish/internal/plan"
-	"github.com/lbcosta/tuskfish/internal/spec"
 	"github.com/lbcosta/tuskfish/internal/workspace"
 )
 
@@ -28,7 +27,7 @@ func (f *Flow) Run(ctx context.Context) error {
 	if hash != f.Feature.ApprovedSpec {
 		return f.stop("check", "The spec is not approved, or it changed after the approval.")
 	}
-	for _, step := range []func(context.Context) error{f.clean, f.planStep, f.waitPlan} {
+	for _, step := range []func(context.Context) error{f.takeNotes, f.clean, f.planStep, f.waitPlan, f.dropNotes} {
 		if err := step(ctx); err != nil {
 			return err
 		}
@@ -42,33 +41,40 @@ func (f *Flow) planStep(ctx context.Context) error {
 	if f.Feature.PlanSpec == f.Feature.ApprovedSpec {
 		return nil
 	}
+	if err := f.waitSites(); err != nil {
+		return err
+	}
 	p, err := f.askPlan(ctx)
 	if err != nil {
 		return err
+	}
+	if len(p.Lookups) > 0 {
+		f.Feature.Lookups = p.Lookups
+		return or(f.Feature.Save(), f.waitSites())
 	}
 	return f.savePlan(ctx, p)
 }
 
 func (f *Flow) askPlan(ctx context.Context) (plan.Plan, error) {
 	dir, remove, err := f.copy(ctx, func(name string) bool {
-		return f.code("spec.md", "diagrams.md")(name) || strings.HasPrefix(name, "docs/")
+		return f.code("spec.md", "diagrams.md", notesName)(name) || strings.HasPrefix(name, "docs/")
 	})
 	if err != nil {
 		return plan.Plan{}, err
 	}
 	defer remove()
-	s, _, err := f.spec()
+	given, err := f.given()
 	if err != nil {
 		return plan.Plan{}, err
 	}
-	base, err := f.planRequest(dir)
+	base, err := f.planRequest(dir, given)
 	if err != nil {
 		return plan.Plan{}, err
 	}
 	var problems []string
 	for range f.Config.Goldfish.MaxRounds {
 		var p plan.Plan
-		p, problems, err = f.planRound(ctx, s, dir, base+refused(problems))
+		p, problems, err = f.planRound(ctx, given, dir, base+refused(problems))
 		if err != nil || len(problems) == 0 {
 			return p, err
 		}
@@ -76,12 +82,32 @@ func (f *Flow) askPlan(ctx context.Context) (plan.Plan, error) {
 	return plan.Plan{}, f.stop("run", "The plan did not pass the check in %d rounds:\n- %s", f.Config.Goldfish.MaxRounds, strings.Join(problems, "\n- "))
 }
 
-func (f *Flow) planRequest(dir string) (string, error) {
+func (f *Flow) given() (plan.Given, error) {
+	s, _, err := f.spec()
+	if err != nil {
+		return plan.Given{}, err
+	}
+	notes, err := f.toAnswer()
+	if err != nil {
+		return plan.Given{}, err
+	}
+	_, allowed, err := f.sitesList()
+	return plan.Given{Spec: s, Notes: notes, Sites: allowed, Refused: f.Feature.NoSites}, err
+}
+
+func (f *Flow) planRequest(dir string, given plan.Given) (string, error) {
 	text, err := rules(dir)
 	if err != nil {
 		return "", err
 	}
 	text += "\nWrite the plan for the approved spec in " + f.Feature.Spec() + "."
+	if len(given.Notes) > 0 {
+		text += "\n\nTechnical notes of the maintainer. Answer each one in `notes`:"
+		for _, n := range given.Notes {
+			text += "\n- " + n.ID + ": " + n.Text
+		}
+	}
+	text += f.researchRequest(given.Sites)
 	if old := f.Feature.Plan; old != nil {
 		b, err := json.Marshal(old)
 		if err != nil {
@@ -102,15 +128,20 @@ func refused(problems []string) string {
 	return "\n\nA script refused your previous answer. Fix it:\n- " + strings.Join(problems, "\n- ")
 }
 
-func (f *Flow) planRound(ctx context.Context, s spec.Spec, dir, request string) (plan.Plan, []string, error) {
+func (f *Flow) planRound(ctx context.Context, given plan.Given, dir, request string) (plan.Plan, []string, error) {
 	f.say("The Planner is working...")
 	session := f.session("planner", "plan", dir, request)
-	session.ReadOnly, session.Tools = []string{"."}, []string{"Read", "Glob", "Grep", "WebSearch"}
+	session.ReadOnly, session.Tools = []string{"."}, []string{"Read", "Glob", "Grep"}
+	if len(given.Sites) > 0 {
+		session.Tools, session.Sites = append(session.Tools, "WebFetch"), given.Sites
+	}
 	p, _, err := agent.Ask[plan.Plan](ctx, f.Agents, session)
 	if err != nil {
 		return p, nil, err
 	}
-	problems := p.Problems(s)
+	p.Quote(given.Notes)
+	p.WideChange = strings.TrimSpace(p.WideChange)
+	problems := p.Problems(given)
 	return p, problems, f.Feature.Record("plan-check", map[string]any{"problems": problems})
 }
 
@@ -142,7 +173,7 @@ func (f *Flow) savePlan(ctx context.Context, p plan.Plan) error {
 	}
 	// The tasks stay out of the approval: Verify adds tasks along the way.
 	f.Feature.Plan, f.Feature.Tasks, f.Feature.PlanFiles = &p, tasks, names
-	f.Feature.PlanSpec, f.Feature.ApprovedPlan, f.Feature.PlanFeedback = f.Feature.ApprovedSpec, "", ""
+	f.Feature.PlanSpec, f.Feature.ApprovedPlan, f.Feature.PlanFeedback, f.Feature.Lookups = f.Feature.ApprovedSpec, "", "", nil
 	return f.Feature.Save()
 }
 
@@ -166,6 +197,9 @@ func (f *Flow) planHash() (string, error) {
 
 // waitPlan stops when the plan has something only the maintainer can accept.
 func (f *Flow) waitPlan(context.Context) error {
+	if wide := f.Feature.Plan.WideChange; wide != "" {
+		return f.stop("approve", "This feature needs a change across the whole code first, in a pull request of its own:\n%s\n%s", wide, wideHelp)
+	}
 	reasons := f.Feature.Plan.NeedsApproval(f.Config.MCP.Allowed)
 	if len(reasons) == 0 {
 		return nil
@@ -180,19 +214,26 @@ func (f *Flow) waitPlan(context.Context) error {
 	return f.stop("approve", "The plan needs your approval, because:\n- %s", strings.Join(reasons, "\n- "))
 }
 
+const wideHelp = "tuskfish cannot make that pull request yet. Make it, merge it, and start this feature again from the new main. If you do not want it, say in the next command what the plan must do instead."
+
 func (f *Flow) approvePlan() error {
 	if f.Feature.Plan == nil || f.Feature.PlanSpec != f.Feature.ApprovedSpec {
 		return f.stop("run", "The spec is already approved, and the plan does not exist yet.")
 	}
-	reasons := f.Feature.Plan.NeedsApproval(f.Config.MCP.Allowed)
 	hash, err := f.planHash()
 	if err != nil {
 		return err
 	}
+	if wide := f.Feature.Plan.WideChange; wide != "" {
+		f.say("The plan cannot go on. It needs this change first:\n%s\n%s\n", wide, wideHelp)
+		return f.refusePlan(hash)
+	}
+	reasons := f.Feature.Plan.NeedsApproval(f.Config.MCP.Allowed)
 	if len(reasons) == 0 || hash == f.Feature.ApprovedPlan {
 		return f.stop("run", "Nothing waits for your approval.")
 	}
 	f.say("Plan of feature %s\n\n%s\n\nIt needs you because:\n%s", f.Feature.ID, f.Feature.Plan.Summary, bullets(reasons))
+	f.sayRefusedNotes()
 	f.say("The summary may leave something out. The full plan:\n%s\n", f.path(f.Feature.Folder()+"/plan.md"))
 	yes, err := f.Ask.Yes("Do you approve the plan?")
 	if err != nil {

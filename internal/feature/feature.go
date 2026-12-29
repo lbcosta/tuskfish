@@ -25,6 +25,16 @@ type Review struct {
 	Blockers     []string `json:"blockers,omitempty"`
 	Observations []string `json:"observations,omitempty"`
 	Skipped      bool     `json:"skipped,omitempty"`
+	// Understanding is what the reviewer says the document means.
+	Understanding string `json:"understanding,omitempty"`
+}
+
+// Settled is a gap that the maintainer agreed is not one, and the proof.
+type Settled struct {
+	ID    string `json:"id"`
+	Gap   string `json:"gap"`
+	File  string `json:"file"`
+	Quote string `json:"quote"`
 }
 
 // State is what tuskfish remembers about a feature. It lives outside the
@@ -38,16 +48,20 @@ type State struct {
 	Head   string `json:"head"`            // last commit made by tuskfish
 	Meter  string `json:"meter,omitempty"` // number of the request in the meter
 
-	SpecRounds   int     `json:"spec_rounds"`
-	SpecReview   *Review `json:"spec_review,omitempty"`
-	ApprovedSpec string  `json:"approved_spec,omitempty"` // hash
+	SpecRounds   int       `json:"spec_rounds"`
+	SpecReview   *Review   `json:"spec_review,omitempty"`
+	ApprovedSpec string    `json:"approved_spec,omitempty"` // hash
+	Gaps         int       `json:"gaps,omitempty"`          // how many gaps the reader reported so far
+	Settled      []Settled `json:"settled,omitempty"`
 
-	Plan         *plan.Plan  `json:"plan,omitempty"`
-	PlanSpec     string      `json:"plan_spec,omitempty"` // hash of the spec it came from
-	PlanFiles    []string    `json:"plan_files,omitempty"`
-	ApprovedPlan string      `json:"approved_plan,omitempty"` // hash
-	PlanFeedback string      `json:"plan_feedback,omitempty"` // why the maintainer refused the last one
-	Tasks        []plan.Task `json:"tasks,omitempty"`
+	Plan         *plan.Plan    `json:"plan,omitempty"`
+	PlanSpec     string        `json:"plan_spec,omitempty"` // hash of the spec it came from
+	PlanFiles    []string      `json:"plan_files,omitempty"`
+	ApprovedPlan string        `json:"approved_plan,omitempty"` // hash
+	PlanFeedback string        `json:"plan_feedback,omitempty"` // why the maintainer refused the last one
+	Tasks        []plan.Task   `json:"tasks,omitempty"`
+	Lookups      []plan.Lookup `json:"lookups,omitempty"`  // research the Planner asked for
+	NoSites      []string      `json:"no_sites,omitempty"` // sites the maintainer refused
 }
 
 // Name is the feature's folder in specs/, such as 001-edit-expense.

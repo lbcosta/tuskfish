@@ -43,6 +43,9 @@ func (a actors) Run(_ context.Context, b sandbox.Box) error {
 		request = b.Command[2]
 	}
 	act := a[name]
+	if watch := a["watch"]; watch != nil {
+		watch(strings.Join(b.Command, " "), strings.Join(b.Sites, " "))
+	}
 	if act == nil {
 		return errors.New("nobody plays " + name)
 	}
@@ -71,6 +74,12 @@ Goal: add numbers.
 For the user: adding now works.
 
 - US-01: As a person, I want to add.
+
+## Out of scope
+
+- Subtracting.
+
+## Acceptance criteria
 
 - AC-01 (US-01, functional): 1 and 2 give 3.
 - AC-02 (US-01, functional): text gives "número inválido".
@@ -146,6 +155,7 @@ func goodPlan() plan.Plan {
 		Seams:    []plan.Seam{{ID: "SEAM-01", Interface: "func Sum(a, b string) (int, error)", Files: []string{"app.go"}}},
 		Criteria: []plan.Row{{Criterion: "AC-01", Seam: "SEAM-01", DependsOn: []string{}}, {Criterion: "AC-02", Seam: "SEAM-01", DependsOn: []string{}}},
 		Upkeep:   []plan.Upkeep{}, Packages: []plan.Package{}, MCPs: []string{}, TieBreaks: []plan.TieBreak{}, Contracts: []plan.File{}, ADRs: []plan.ADR{},
+		Designs: []plan.Design{}, Notes: []plan.Answer{}, HardToUndo: []string{}, Lookups: []plan.Lookup{},
 	}
 }
 
@@ -165,7 +175,7 @@ func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
 				t.Errorf("%s in the reviewer's copy: %v", name, err)
 			}
 		}
-		return specGaps{Blockers: []specGap{{"AC-01", "And negative numbers?", "Accept."}}, Observations: []string{}}
+		return specGaps{Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept."}}, Observations: []string{}}
 	}
 	b.wantStop(b.Check(t.Context(), false), "negative", "chat")
 	review, err := workspace.Read(ReviewDir(b.Feature), "spec.md")
@@ -215,6 +225,9 @@ func TestPlanGoesOnByItself(t *testing.T) {
 		}
 		if !strings.Contains(request, "Be simple.") {
 			t.Error("the constitution must be in the request")
+		}
+		if !strings.Contains(request, `<file name="GLOSSARY.md">`) {
+			t.Error("the glossary must be in the request")
 		}
 		return p
 	}

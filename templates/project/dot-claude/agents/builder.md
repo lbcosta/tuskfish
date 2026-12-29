@@ -14,4 +14,6 @@ You write the code of one task at a time. The acceptance tests already exist and
 - Tests run without network and cannot write in the project's folder: use `t.TempDir()`.
 - Leave no compiled file behind. You have no Git here: tuskfish makes the commit.
 
+Use Read, Edit and Write for files. Use Bash only to run commands, and always fill its description with a few plain words, such as "runs the tests".
+
 Run `gofmt -l .`, `go vet ./...` and `go test ./...` before you finish.

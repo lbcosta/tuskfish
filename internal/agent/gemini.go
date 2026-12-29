@@ -161,4 +161,22 @@ func (r geminiResult) fill(s Session, out *Outcome) error {
 	return nil
 }
 
-func geminiActs([]byte) []string { return nil }
+// geminiActs tells each action once, when it starts: its end repeats it.
+func geminiActs(line []byte) []string {
+	var e struct {
+		Step struct {
+			State string `json:"state"`
+			Type  string `json:"step_type"`
+			Tool  string `json:"tool_name"`
+			Info  struct {
+				Parameters struct {
+					Path string `json:"Path"`
+				} `json:"parameters"`
+			} `json:"tool_info"`
+		} `json:"step_update"`
+	}
+	if json.Unmarshal(line, &e) != nil || e.Step.Type != "tool" || e.Step.State != "ACTIVE" {
+		return nil
+	}
+	return []string{act(e.Step.Tool, e.Step.Info.Parameters.Path)}
+}

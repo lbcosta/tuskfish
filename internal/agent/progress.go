@@ -103,6 +103,7 @@ type claudeAct struct {
 var verbs = map[string]string{
 	"Read": "reads", "Write": "writes", "Edit": "edits", "Glob": "looks for files", "Grep": "searches for",
 	"WebSearch": "searches the web for", "WebFetch": "opens", "Bash": "runs", "StructuredOutput": "hands in the answer",
+	"read_file": "reads", // Gemini
 }
 
 func claudeActs(line []byte) []string {
@@ -117,9 +118,13 @@ func claudeActs(line []byte) []string {
 		}
 		i := c.Input
 		what := cmp.Or(i.File, i.Pattern, i.Query, i.URL, i.Command)
-		acts = append(acts, plain(cmp.Or(verbs[c.Name], c.Name)+" "+strings.TrimPrefix(what, sandbox.Work+"/")))
+		acts = append(acts, act(c.Name, what))
 	}
 	return acts
+}
+
+func act(tool, what string) string {
+	return plain(cmp.Or(verbs[tool], tool) + " " + strings.TrimPrefix(what, sandbox.Work+"/"))
 }
 
 // plain makes one short line of a text written by an agent, without the

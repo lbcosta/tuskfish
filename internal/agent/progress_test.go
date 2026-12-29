@@ -44,3 +44,17 @@ func TestSessionTellsItsProgress(t *testing.T) {
 		t.Errorf("%v\n%s", err, out.String())
 	}
 }
+
+func TestGeminiTellsEachReadingOnce(t *testing.T) {
+	const step = `{"event":"step_update","step_update":{"step_index":2,"state":"%","step_type":"tool","tool_name":"read_file","tool_info":{"name":"read_file","parameters":{"Path":"/work/constitution.md"}}}}`
+	var got []string
+	for _, line := range []string{
+		`{"event":"init"}`, strings.Replace(step, "%", "ACTIVE", 1), strings.Replace(step, "%", "DONE", 1),
+		`{"event":"step_update","step_update":{"state":"ACTIVE","step_type":"agent_response","text_delta":"{"}}`,
+	} {
+		got = append(got, geminiActs([]byte(line))...)
+	}
+	if len(got) != 1 || got[0] != "reads constitution.md" {
+		t.Errorf("%q", got)
+	}
+}

@@ -91,7 +91,7 @@ func TestWarningWhenTheMergeIsHardToUndo(t *testing.T) {
 	b.cast["planner"] = func(string, string) any {
 		p := goodPlan()
 		p.HardToUndo = []string{"numbers are stored as text"}
-		p.DataModel = "A table."
+		p.DataModel, p.OldVersionReads = "A table.", "not sure"
 		return p
 	}
 	b.wantStop(b.Run(t.Context()), "hard to undo", "approve")
@@ -108,6 +108,25 @@ func TestWarningWhenTheMergeIsHardToUndo(t *testing.T) {
 		"> - changes the stored data\n> - makes a decision that is hard to undo: numbers are stored as text\n> - changes a sensitive file: `app.go`\n\nadd numbers."
 	if _, body, _ := strings.Cut(pr, "\nAdd\n"); !strings.HasPrefix(body, want) {
 		t.Error("the warning must open the pull request:", body)
+	}
+}
+
+func TestDataThatTheOldVersionOpensHasNoWarning(t *testing.T) {
+	b := approved(t)
+	b.cast["planner"] = func(string, string) any {
+		p := goodPlan()
+		p.DataModel, p.OldVersionReads = "A table.", "yes"
+		return p
+	}
+	b.wantStop(b.Run(t.Context()), "changes the stored data", "approve")
+	b.answers("yes")
+	must(t, b.Approve(t.Context()))
+	pr := b.pull()
+	if strings.Contains(pr, "[!WARNING]") {
+		t.Error("warned about data that the previous version opens:", pr)
+	}
+	if !strings.Contains(pr, "**For the user:** adding now works.\n\nChanges the stored data. The previous version still opens it.\n") {
+		t.Error(pr)
 	}
 }
 

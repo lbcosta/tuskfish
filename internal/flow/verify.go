@@ -78,7 +78,7 @@ func (f *Flow) stages() []stage {
 		{"convergence", "the Code Reviewer compares the code with the spec, without having seen the work.", f.converge},
 		{standardsStage, "the Standards Reviewer reads the change against the project's standards. It only leaves notes for the pull request.", f.standards},
 		{"security review", "", skip("does not exist yet in this version of tuskfish")},
-		{"measurement", "a script lists the criteria that nobody measured yet.", f.measured},
+		{"measurement", "a script lists the criteria that a test cannot prove, such as response time.", f.measured},
 	}
 }
 
@@ -141,7 +141,9 @@ func (f *Flow) inspect(ctx context.Context) (*inspection, func(), error) {
 }
 
 func (f *Flow) stage(ctx context.Context, s stage, in *inspection) error {
-	f.say("Verify, %s...", s.name)
+	if s.what != "" { // the others do not exist yet: the pull request says so
+		f.say("Verify, %s...", s.name)
+	}
 	in.notes, in.skipped = nil, ""
 	start := time.Now()
 	bad, err := s.run(ctx, in)
@@ -297,7 +299,7 @@ func (f *Flow) security(ctx context.Context, in *inspection) (*failure, error) {
 
 // measured says which criteria nobody measured, instead of hiding them.
 func (f *Flow) measured(_ context.Context, in *inspection) (*failure, error) {
-	in.skipped = "the spec has no criterion for this step"
+	in.skipped = "no criterion of the spec needs a measurement, such as response time"
 	for _, c := range in.spec.Criteria {
 		if c.Step == "measurement" {
 			in.skipped = "this version of tuskfish does not measure by itself"

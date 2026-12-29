@@ -40,7 +40,7 @@ The screens call each agent by its role. The model behind it is in `workflow.yam
 | Tester | `tester` | Writes the acceptance tests, before the code |
 | Builder | `builder` | Writes the code |
 | Spec Reviewer | `goldfish-spec` | Reads the spec without having seen the interview |
-| Plan and Test Reviewer | `goldfish-analyze` | Checks whether the spec, the plan, the tasks and the tests agree |
+| Plan Reviewer | `goldfish-analyze` | Checks whether the spec, the plan, the tasks and the tests agree |
 | Code Reviewer | `goldfish-converge` | Compares the code with the spec |
 | Standards Reviewer | `goldfish-standards` | Reads the change against the project's rules |
 
@@ -51,14 +51,14 @@ What a reviewer finds has one of three levels:
 | Level | Meaning | What happens |
 | --- | --- | --- |
 | Gap | Someone could not build or test a criterion without asking | The work stops |
-| Recommended | It would change what is built or tested, and the fix is small | You decide. `tuskfish chat 001` takes it to the interview |
+| Recommended | It would change what is built or tested, and the fix is small, or it breaks a rule of the constitution or of `AGENTS.md` | You decide. `tuskfish chat 001` takes it to the interview |
 | Optional | Wording, organization, or a case too rare to matter | Nothing. You can leave it |
 
 The definition that the reviewers receive is in `templates/prompts/notes.md`.
 
-Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "no" where a "yes" ignores a warning, gives a permission, deletes something or sends something to GitHub. What was typed before the question appeared is discarded.
+Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "no" where a "yes" ignores a warning, gives a permission or deletes something. What was typed before the question appeared is discarded.
 
-While something runs, `docker ps --filter name=tuskfish` shows who is working: `tuskfish-interview-...`, `tuskfish-planner-...`, `tuskfish-checks-...`. `tuskfish-proxy` stays: it is the network filter that every agent goes through.
+While something runs, `docker ps --filter name=tuskfish --format "table {{.Names}}\t{{.Status}}"` shows who is working: `tuskfish-interview-...`, `tuskfish-planner-...`, `tuskfish-checks-...`. `tuskfish-proxy` stays: it is the network filter that every agent goes through.
 
 `run` can be repeated: it continues from the last finished step. If you stop in the middle of Verify, Verify starts again.
 

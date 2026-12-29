@@ -23,11 +23,7 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 		f.say("%s", f.path(name)) // alone in its line: a link cut in two does not open
 	}
 	f.say("Next: %s", next)
-	question := f.Ask.Yes
-	if next == publishes {
-		question = f.Ask.Sure // what goes to GitHub may be public, and stays there
-	}
-	yes, err := f.goOn(ctx, question)
+	yes, err := f.goOn(ctx)
 	if err != nil && !errors.Is(err, ask.ErrClosed) {
 		return err
 	}
@@ -38,14 +34,14 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 }
 
 // goOn asks, but does not hold a run that was interrupted.
-func (f *Flow) goOn(ctx context.Context, question func(string) (bool, error)) (bool, error) {
+func (f *Flow) goOn(ctx context.Context) (bool, error) {
 	type answer struct {
 		yes bool
 		err error
 	}
 	got := make(chan answer, 1)
 	go func() {
-		yes, err := question("Go on?")
+		yes, err := f.Ask.Yes("Go on?")
 		got <- answer{yes, err}
 	}()
 	select {
@@ -74,16 +70,14 @@ func (f *Flow) next(seam string) string {
 	case s.Red == "":
 		return "the Tester writes the acceptance tests. They must fail now, because the code does not exist yet."
 	case !s.AnalysisOK:
-		return "the Plan and Test Reviewer, which saw none of the work, checks whether the spec, the plan, the tasks and the tests agree."
+		return "the Plan Reviewer, which saw none of the work, checks whether the spec, the plan, the tasks and the tests agree."
 	case task != nil:
 		return "the Builder writes the code of " + taskName(*task) + ". Scripts run the tests after each attempt."
 	case s.Verified != s.Head:
 		return "Verify, from the cheapest check to the most expensive. First, " + f.stages()[0].what
 	}
-	return publishes
+	return "the branch goes to GitHub with the agents' account, and the pull request opens."
 }
-
-const publishes = "the branch goes to GitHub with the agents' account, and the pull request opens."
 
 func taskName(t plan.Task) string {
 	if len(t.Covers) == 0 {

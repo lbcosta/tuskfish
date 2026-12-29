@@ -40,7 +40,7 @@ type codeGap struct {
 // converge asks a reader that saw none of the work whether the code does what
 // the spec says. A gap only counts if its test fails.
 func (f *Flow) converge(ctx context.Context, in *inspection) (*failure, error) {
-	dir, remove, err := f.copy(ctx, f.goldfishSees("spec.md", "plan.md", "tasks.md", "data-model.md", "contracts"))
+	dir, remove, err := f.copy(ctx, f.goldfishSees("spec.md", "diagrams.md", "plan.md", "tasks.md", "data-model.md", "contracts"))
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (f *Flow) converge(ctx context.Context, in *inspection) (*failure, error) {
 	if err != nil {
 		return nil, err
 	}
-	in.notes = sorted(got.Notes).Notes()
+	in.notes = sorted(dir, got.Notes).Notes()
 	for _, u := range got.Unasked {
 		in.notes = append(in.notes, u.note(dir, f.Feature.Spec()))
 	}

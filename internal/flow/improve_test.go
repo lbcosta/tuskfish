@@ -268,3 +268,27 @@ func TestNotesComeWithTheReadersAdvice(t *testing.T) {
 		t.Error(b.out.String())
 	}
 }
+
+// The diagrams are approved with the spec and the plan quotes them.
+func TestTheReviewersSeeTheApprovedDiagrams(t *testing.T) {
+	b := newBench(t)
+	diagrams := b.Feature.Folder() + "/diagrams.md"
+	b.file(diagrams, "# Expected\n")
+	b.approveSpec()
+	saw := map[string]bool{}
+	for _, who := range []string{"goldfish-analyze", "goldfish-converge"} {
+		answer := b.cast[who]
+		b.cast[who] = func(dir, request string) any {
+			_, err := workspace.Read(dir, diagrams)
+			saw[who] = err == nil
+			return answer(dir, request)
+		}
+	}
+	must(t, b.Run(t.Context()))
+	if !saw["goldfish-analyze"] || !saw["goldfish-converge"] {
+		t.Error("each reviewer must see the diagrams:", saw)
+	}
+	if pr := b.sent("POST /repos/someone/app/pulls"); !strings.Contains(pr, "[Expected by the spec](") {
+		t.Error("the pull request must link the diagrams:", pr)
+	}
+}

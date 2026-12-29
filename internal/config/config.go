@@ -34,7 +34,7 @@ var titles = map[string]string{
 	"tester":             "Tester",
 	"builder":            "Builder",
 	"goldfish-spec":      "Spec Reviewer",
-	"goldfish-analyze":   "Plan and Test Reviewer",
+	"goldfish-analyze":   "Plan Reviewer",
 	"goldfish-converge":  "Code Reviewer",
 	"goldfish-standards": "Standards Reviewer",
 }

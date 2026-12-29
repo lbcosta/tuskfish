@@ -84,8 +84,8 @@ type Upkeep struct {
 
 // Package is a new dependency.
 type Package struct {
-	Path    string `json:"path"`
-	Version string `json:"version"`
+	Path    string `json:"path" doc:"Go module path."`
+	Version string `json:"version" doc:"Exact version, such as v1.2.3."`
 	Reason  string `json:"reason"`
 }
 
@@ -110,6 +110,8 @@ type ADR struct {
 
 var (
 	seamID   = regexp.MustCompile(`^SEAM-\d+$`)
+	version  = regexp.MustCompile(`^v\d+\.\d+\.\d+[\w.+-]*$`)
+	pkgPath  = regexp.MustCompile(`^[A-Za-z0-9][\w.-]*\.[\w-]+(/[\w.~-]+)+$`)
 	fileName = regexp.MustCompile(`^[A-Za-z0-9][\w.-]*$`)
 )
 
@@ -220,6 +222,11 @@ func (p Plan) textProblems() []string {
 	for _, c := range p.Contracts {
 		if !fileName.MatchString(c.Name) {
 			out = append(out, fmt.Sprintf("contract name %q must be a plain file name", c.Name))
+		}
+	}
+	for _, k := range p.Packages {
+		if !pkgPath.MatchString(k.Path) || !version.MatchString(k.Version) {
+			out = append(out, fmt.Sprintf("package %q needs a Go module path and an exact version such as v1.2.3, not %q", k.Path, k.Version))
 		}
 	}
 	return out

@@ -27,9 +27,12 @@ const Home = "/home/agent"
 type Net int
 
 // Offline reaches nothing. Agents reaches only the proxy's allowed hosts.
+// Downloads reaches the internet: only tools may run there, never an agent or
+// the project's code.
 const (
 	Offline Net = iota
 	Agents
+	Downloads
 )
 
 // ErrTimeout means the container was stopped at its time limit.
@@ -158,7 +161,11 @@ func (b Box) args(name string) []string {
 }
 
 func (n Net) args() []string {
-	if n == Offline {
+	switch n {
+	case Agents:
+	case Downloads:
+		return []string{"--network", "bridge"}
+	default:
 		return []string{"--network", "none"}
 	}
 	return append([]string{"--network", network}, through(proxy)...)

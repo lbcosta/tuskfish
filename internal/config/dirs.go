@@ -6,8 +6,9 @@ import (
 )
 
 // Dirs are the places on the maintainer's computer where tuskfish keeps what
-// must stay out of every project: logins and the state of each feature.
-type Dirs struct{ Logins, State string }
+// must stay out of every project: logins, the state of each feature and what
+// can be downloaded again.
+type Dirs struct{ Logins, State, Cache string }
 
 // UserDirs follows the XDG variables and falls back to the usual folders.
 func UserDirs() (Dirs, error) {
@@ -18,6 +19,7 @@ func UserDirs() (Dirs, error) {
 	return Dirs{
 		Logins: filepath.Join(xdg("XDG_CONFIG_HOME", home, ".config"), "tuskfish"),
 		State:  filepath.Join(xdg("XDG_STATE_HOME", home, ".local/state"), "tuskfish"),
+		Cache:  filepath.Join(xdg("XDG_CACHE_HOME", home, ".cache"), "tuskfish"),
 	}, nil
 }
 

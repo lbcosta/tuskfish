@@ -253,7 +253,7 @@ func (f *Flow) approveNext(ctx context.Context) error {
 	if len(open) > 0 {
 		return f.approveSites(ctx, open)
 	}
-	return f.approvePlan()
+	return f.approvePlan(ctx)
 }
 
 func (f *Flow) sayGlossary(ctx context.Context) error {
@@ -284,7 +284,7 @@ func (f *Flow) specApproved(ctx context.Context, hash string) error {
 	if err := f.commit(ctx, "docs: add the spec of feature "+f.Feature.ID, files...); err != nil {
 		return err
 	}
-	f.Feature.ApprovedSpec, f.Feature.SpecRounds, f.Feature.Lookups = hash, 0, nil
+	f.Feature.ApprovedSpec, f.Feature.SpecRounds, f.Feature.AnalysisRounds, f.Feature.Lookups = hash, 0, 0, nil
 	if err := f.Feature.Record("approval", map[string]any{"what": "spec", "hash": hash, "again": again, "open_blockers": len(f.Feature.SpecReview.Blockers)}); err != nil {
 		return err
 	}

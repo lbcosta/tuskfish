@@ -11,6 +11,7 @@
 | `to-spec` | `templates/plugin/skills/spec/`, `planner.md` | "Out of scope" is mandatory; technical decisions go to the plan |
 | `codebase-design` | `planner.md` | One agent compares two designs, only when the interface is new |
 | `to-tickets` | `planner.md` | A script makes the tasks; a wide change stops the feature |
+| `tdd` | `templates/prompts/tests.md`, `builder.md` | Acceptance tests are still all written before the code, by another agent; the quality rules hold for every test |
 | `research` | `planner.md` | Only on sites that the maintainer allowed |
 
 > MIT License

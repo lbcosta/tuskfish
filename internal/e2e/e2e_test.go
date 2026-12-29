@@ -13,6 +13,7 @@ import (
 
 	"github.com/lbcosta/tuskfish/internal/agent"
 	"github.com/lbcosta/tuskfish/internal/ask"
+	"github.com/lbcosta/tuskfish/internal/checks"
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/flow"
@@ -80,6 +81,7 @@ func TestFeature(t *testing.T) {
 
 	run := &flow.Flow{
 		Feature: f, Config: cfg, Out: t.Output(), Ask: ask.New(strings.NewReader(strings.Repeat("yes\n", 5)), t.Output()),
+		Checks: checks.Checker{Containers: sandbox.Docker{Log: t.Output()}, Modules: filepath.Join(top, "modules")},
 		Agents: &agent.Runner{Containers: host{Docker: sandbox.Docker{Log: t.Output()}, stand: "claude-haiku-5-5"}, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record},
 	}
 	if err := run.Check(ctx, false); err != nil {
@@ -87,10 +89,14 @@ func TestFeature(t *testing.T) {
 		must(t, run.Check(ctx, true))
 	}
 	must(t, run.Approve(ctx))
-	err = run.Run(ctx)
-	if stop, ok := errors.AsType[flow.Stop](err); ok && strings.Contains(stop.Next, "approve") {
-		must(t, run.Approve(ctx))
+	for range 4 {
 		err = run.Run(ctx)
+		stop, ok := errors.AsType[flow.Stop](err)
+		if !ok || !strings.Contains(stop.Next, "approve") {
+			break
+		}
+		t.Log(stop)
+		must(t, run.Approve(ctx))
 	}
 	must(t, err)
 }

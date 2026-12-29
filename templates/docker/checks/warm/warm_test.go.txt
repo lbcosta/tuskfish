@@ -1,0 +1,16 @@
+package warm
+
+import (
+	_ "database/sql"
+	_ "embed"
+	_ "encoding/json"
+	_ "html/template"
+	_ "log/slog"
+	_ "net/http/httptest"
+	_ "os/exec"
+	"testing"
+	_ "testing/fstest"
+	_ "testing/synctest"
+)
+
+func TestWarm(*testing.T) {}

@@ -16,6 +16,7 @@ import (
 	"syscall"
 
 	"github.com/lbcosta/tuskfish/internal/agent"
+	"github.com/lbcosta/tuskfish/internal/checks"
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/flow"
@@ -206,11 +207,17 @@ func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error
 	if err != nil {
 		return err
 	}
+	dirs, err := config.UserDirs()
+	if err != nil {
+		return err
+	}
 	runner := &agent.Runner{
 		Containers: c.Docker, Logins: keys, LogDir: filepath.Join(f.Dir, "sessions"),
 		Env: flow.Telemetry(f.Meter, version()), Record: f.Record,
 	}
-	return do(&flow.Flow{Feature: f, Config: cfg, Agents: runner, Ask: c.Ask, Out: c.Out, Version: version()})
+	return do(&flow.Flow{Feature: f, Config: cfg, Agents: runner, Ask: c.Ask,
+		Checks: checks.Checker{Containers: c.Docker, Modules: checks.ModulesDir(dirs.Cache, filepath.Base(store.Dir))},
+		Out:    c.Out, Version: version()})
 }
 
 func one(args []string, command string) (string, error) {

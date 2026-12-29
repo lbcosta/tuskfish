@@ -1,0 +1,132 @@
+package flow
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/lbcosta/tuskfish/internal/agent"
+	"github.com/lbcosta/tuskfish/internal/feature"
+)
+
+type analysis struct {
+	Blockers     []analysisGap `json:"blockers"`
+	Observations []string      `json:"observations"`
+}
+
+type analysisGap struct {
+	Where      string `json:"where" enum:"plan,tests,spec" doc:"The document that must change."`
+	Criterion  string `json:"criterion" doc:"ID, such as AC-01"`
+	Problem    string `json:"problem"`
+	Suggestion string `json:"suggestion"`
+}
+
+func (g analysisGap) String() string {
+	return fmt.Sprintf("[%s] %s: %s Suggestion: %s", g.Where, g.Criterion, g.Problem, g.Suggestion)
+}
+
+func (f *Flow) redoAnalysis() { f.Feature.Analysis, f.Feature.AnalysisOK = nil, false }
+
+// analyze asks a reader that saw none of the work whether the documents agree
+// and whether each test proves its criterion.
+func (f *Flow) analyze(ctx context.Context) error {
+	if f.Feature.AnalysisOK {
+		return nil
+	}
+	if f.Feature.Analysis != nil {
+		return f.analysisStop()
+	}
+	dir, remove, err := f.copy(ctx, f.goldfishSees("spec.md", "plan.md", "tasks.md", "data-model.md", "contracts", "red"))
+	if err != nil {
+		return err
+	}
+	defer remove()
+	f.say("Gemini is checking the spec, the plan, the tasks and the tests...")
+	request := fmt.Sprintf("Analyze feature %s, in %s. Its acceptance tests are the functions whose names start with TestF%s. How each one fails today is in %s/red/.\n\nThe Tester had these rules.\n%s\n\n%s",
+		f.Feature.ID, f.Feature.Folder(), f.Feature.ID, f.Feature.Folder(), prompt("tests.md"), prompt("blocking.md"))
+	got, _, err := agent.Ask[analysis](ctx, f.Agents, f.session("goldfish-analyze", "goldfish-analyze", dir, request))
+	if err != nil {
+		return err
+	}
+	return f.analyzed(got)
+}
+
+func (f *Flow) analyzed(got analysis) error {
+	r := feature.Review{Hash: f.Feature.Red, Observations: got.Observations}
+	byPlace := map[string][]string{}
+	for _, b := range got.Blockers {
+		r.Blockers = append(r.Blockers, b.String())
+		byPlace[b.Where] = append(byPlace[b.Where], b.String())
+	}
+	f.Feature.AnalysisRounds++
+	if err := f.Feature.Record("analysis", r); err != nil {
+		return err
+	}
+	f.Feature.Analysis, f.Feature.AnalysisOK = &r, len(r.Blockers) == 0
+	if f.Feature.AnalysisOK {
+		return f.Feature.Save()
+	}
+	if len(byPlace["spec"]) > 0 || f.Feature.AnalysisRounds >= f.Config.Goldfish.MaxRounds {
+		if err := f.Feature.Save(); err != nil {
+			return err
+		}
+		return f.analysisStop()
+	}
+	f.say("Gemini found %d problem(s). Back to whoever wrote it:\n%s", len(r.Blockers), bullets(r.Blockers))
+	return or(f.sendBack(byPlace["plan"], byPlace["tests"]), errAgain)
+}
+
+// sendBack hands the problems to the agents that wrote each document. A new
+// plan also brings new tests.
+func (f *Flow) sendBack(plan, tests []string) error {
+	if len(tests) > 0 {
+		f.Feature.TestFeedback, f.Feature.Red = bullets(tests), ""
+	}
+	if len(plan) > 0 {
+		f.Feature.PlanFeedback, f.Feature.PlanSpec = bullets(plan), ""
+	}
+	f.redoAnalysis()
+	return f.Feature.Save()
+}
+
+func (f *Flow) analysisStop() error {
+	return f.stop("approve", "Gemini still sees problems:\n- %s\nIf the spec is wrong, change it with: tuskfish chat %s", strings.Join(f.Feature.Analysis.Blockers, "\n- "), f.Feature.ID)
+}
+
+// approveAnalysis lets the maintainer overrule the reader or side with it.
+func (f *Flow) approveAnalysis() error {
+	r := f.Feature.Analysis
+	f.say("What Gemini still reports on feature %s:\n%s", f.Feature.ID, bullets(r.Blockers))
+	yes, err := f.Ask.Yes("Go on to the code anyway?")
+	if err != nil {
+		return err
+	}
+	if err := f.Feature.Record("approval", map[string]any{"what": "analysis", "accepted": yes, "blockers": len(r.Blockers)}); err != nil {
+		return err
+	}
+	if yes {
+		f.Feature.AnalysisOK = true
+		return f.Feature.Save()
+	}
+	why, err := f.Ask.Paragraph("What needs to change?")
+	if err != nil {
+		return err
+	}
+	f.Feature.AnalysisRounds = 0
+	var plan, tests []string
+	for _, b := range r.Blockers {
+		if strings.HasPrefix(b, "[plan]") {
+			plan = append(plan, b)
+		} else {
+			tests = append(tests, b)
+		}
+	}
+	note := "The maintainer says: " + why
+	if len(plan) > 0 {
+		plan = append(plan, note)
+	}
+	if len(tests) > 0 {
+		tests = append(tests, note)
+	}
+	return f.sendBack(plan, tests)
+}

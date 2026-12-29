@@ -17,6 +17,7 @@ import (
 const (
 	Claude = "claude"
 	Gemini = "gemini"
+	Checks = "checks"
 	squid  = "proxy"
 )
 

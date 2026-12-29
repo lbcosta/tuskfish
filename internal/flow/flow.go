@@ -13,6 +13,7 @@ import (
 
 	"github.com/lbcosta/tuskfish/internal/agent"
 	"github.com/lbcosta/tuskfish/internal/ask"
+	"github.com/lbcosta/tuskfish/internal/checks"
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/spec"
@@ -25,6 +26,7 @@ type Flow struct {
 	Feature *feature.Feature
 	Config  config.Config
 	Agents  *agent.Runner
+	Checks  checks.Checker
 	Ask     *ask.Terminal
 	Out     io.Writer
 	Version string // of tuskfish, for the telemetry
@@ -142,11 +144,16 @@ func prompt(name string) string {
 
 // copy makes a throwaway copy of the last commit.
 func (f *Flow) copy(ctx context.Context, keep sees) (dir string, remove func(), err error) {
+	return f.export(ctx, "HEAD", keep)
+}
+
+// export makes a throwaway copy of a commit or tree.
+func (f *Flow) export(ctx context.Context, rev string, keep sees) (dir string, remove func(), err error) {
 	dir, remove, err = tempDir()
 	if err != nil {
 		return "", nil, err
 	}
-	if err := workspace.Export(ctx, f.Feature.Repo(), "HEAD", dir, keep); err != nil {
+	if err := workspace.Export(ctx, f.Feature.Repo(), rev, dir, keep); err != nil {
 		remove()
 		return "", nil, err
 	}

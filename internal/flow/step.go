@@ -74,7 +74,7 @@ func (f *Flow) next(seam string) string {
 	case s.Red == "":
 		return "the Tester writes the acceptance tests. They must fail now, because the code does not exist yet."
 	case !s.AnalysisOK:
-		return "the Plan and Test Reviewer, which saw none of the work, checks whether the spec, the plan, the tasks and the tests agree."
+		return "the Plan Reviewer, which saw none of the work, checks whether the spec, the plan, the tasks and the tests agree."
 	case task != nil:
 		return "the Builder writes the code of " + taskName(*task) + ". Scripts run the tests after each attempt."
 	case s.Verified != s.Head:

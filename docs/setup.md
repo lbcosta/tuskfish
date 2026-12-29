@@ -40,7 +40,7 @@ The screens call each agent by its role. The model behind it is in `workflow.yam
 | Tester | `tester` | Writes the acceptance tests, before the code |
 | Builder | `builder` | Writes the code |
 | Spec Reviewer | `goldfish-spec` | Reads the spec without having seen the interview |
-| Plan and Test Reviewer | `goldfish-analyze` | Checks whether the spec, the plan, the tasks and the tests agree |
+| Plan Reviewer | `goldfish-analyze` | Checks whether the spec, the plan, the tasks and the tests agree |
 | Code Reviewer | `goldfish-converge` | Compares the code with the spec |
 | Standards Reviewer | `goldfish-standards` | Reads the change against the project's rules |
 

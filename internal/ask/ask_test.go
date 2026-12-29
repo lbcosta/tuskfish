@@ -25,3 +25,30 @@ func TestAnswers(t *testing.T) {
 		t.Errorf("closed input gave %v, %v", ok, err)
 	}
 }
+
+func TestDefaults(t *testing.T) {
+	type question func(*Terminal, string) (bool, error)
+	for _, c := range []struct {
+		name  string
+		ask   question
+		input string
+		want  bool
+	}{
+		{"Enter approves", (*Terminal).Yes, "\n", true},
+		{"no is no", (*Terminal).Yes, "n\n", false},
+		{"another word asks again", (*Terminal).Yes, "maybe\nno\n", false},
+		{"Enter does not ignore a warning", (*Terminal).Sure, "\n", false},
+		{"yes ignores it", (*Terminal).Sure, "y\n", true},
+		{"without a default, Enter asks again", (*Terminal).YesOrNo, "\nyes\n", true},
+	} {
+		var out strings.Builder
+		if got, err := c.ask(New(strings.NewReader(c.input), &out), "Go on?"); got != c.want || err != nil {
+			t.Errorf("%s: %v, %v\n%s", c.name, got, err, out.String())
+		}
+	}
+	for _, ask := range []question{(*Terminal).Yes, (*Terminal).Sure, (*Terminal).YesOrNo} {
+		if ok, err := ask(New(strings.NewReader(""), io.Discard), "?"); ok || !errors.Is(err, ErrClosed) {
+			t.Errorf("a closed input gave %v, %v", ok, err)
+		}
+	}
+}

@@ -1,3 +1,5 @@
+If this is a new interview, the maintainer speaks first. Before you read a file, ask one open question in plain text, without `AskUserQuestion`: what they have in mind, in their own words. End your turn there and wait. Only then read the project and prepare the first round, from what they said.
+
 Work in rounds. Map what is open as a tree: each decision opens the ones that hang from it.
 
 - A round holds only questions that make sense whatever the answers to the others in it turn out to be. Test each pair before you send it: if one answer could make another question useless, or change its options, the second question waits for a later round.

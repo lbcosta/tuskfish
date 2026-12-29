@@ -24,7 +24,10 @@ type Review struct {
 	Hash         string   `json:"hash"`
 	Blockers     []string `json:"blockers,omitempty"`
 	Observations []string `json:"observations,omitempty"`
-	Skipped      bool     `json:"skipped,omitempty"`
+	// WorthFixing are the notes that the reviewer would act on, though they
+	// block nothing. Observations are the ones that can be left as they are.
+	WorthFixing []string `json:"worth_fixing,omitempty"`
+	Skipped     bool     `json:"skipped,omitempty"`
 	// Understanding is what the reviewer says the document means.
 	Understanding string `json:"understanding,omitempty"`
 }

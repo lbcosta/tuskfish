@@ -36,6 +36,7 @@ type Runner struct {
 	LogDir     string                              // raw output of every session
 	Env        func(step string) map[string]string // telemetry settings, may be nil
 	Record     func(kind string, data any) error
+	Progress   io.Writer // where to tell what the agent is doing, may be nil
 }
 
 // Session is one request to one agent.
@@ -148,7 +149,7 @@ func (r *Runner) run(ctx context.Context, s Session, schema string) (Outcome, er
 	if err := kind.prepare(r, s, out.Session, schema, home, &box); err != nil {
 		return out, err
 	}
-	stream, failure, err := r.execute(ctx, box, s.Step, &out)
+	stream, failure, err := r.execute(ctx, box, s.Step, kind.acts, &out)
 	if err != nil {
 		return out, err
 	}
@@ -183,13 +184,18 @@ func (r *Runner) box(ctx context.Context, kind agentKind, s Session, home string
 
 // execute returns the session's output and why its program failed, if it did.
 // The error is for what makes the session meaningless, such as a cancellation.
-func (r *Runner) execute(ctx context.Context, b sandbox.Box, step string, out *Outcome) (io.Reader, error, error) {
+func (r *Runner) execute(ctx context.Context, b sandbox.Box, step string, acts func([]byte) []string, out *Outcome) (io.Reader, error, error) {
 	var stream, msg bytes.Buffer
 	log, err := r.log(step, out.Session)
 	if err != nil {
 		return nil, nil, err
 	}
 	b.Stdout, b.Stderr = io.MultiWriter(&stream, log), io.MultiWriter(&msg, log)
+	if r.Progress != nil {
+		w := watch(r.Progress, acts)
+		defer w.stop()
+		b.Stdout = io.MultiWriter(&stream, log, w)
+	}
 	start := time.Now()
 	failure := r.Containers.Run(ctx, b)
 	out.Seconds = int(time.Since(start).Seconds())
@@ -209,15 +215,16 @@ type agentKind struct {
 	image   string
 	prepare func(r *Runner, s Session, id, schema, home string, b *sandbox.Box) error
 	read    func(stream io.Reader, s Session, out *Outcome) error
+	acts    func(line []byte) []string // what the agent did, in plain words
 }
 
 func kindOf(agent string) agentKind {
 	for _, g := range config.GeminiAgents {
 		if g == agent {
-			return agentKind{sandbox.Gemini, prepareGemini, readGemini}
+			return agentKind{sandbox.Gemini, prepareGemini, readGemini, geminiActs}
 		}
 	}
-	return agentKind{sandbox.Claude, prepareClaude, readClaude}
+	return agentKind{sandbox.Claude, prepareClaude, readClaude, claudeActs}
 }
 
 func (s Session) workspace() []sandbox.Mount {

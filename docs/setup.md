@@ -30,6 +30,10 @@ The agents' account must not be yours: GitHub does not let anyone approve their 
 | `tuskfish run -step 001` | The same, but after each step it shows what was done, where to read it and what comes next, and waits for you. `approve -step` approves and goes on in this mode |
 | `tuskfish status 001` | Shows where the feature is and why it stopped |
 
+While an agent works, the terminal shows one line for each thing that Claude does, such as `reads app.go`, with the time since the session started. After a minute of silence it says `still working`: that is usually thinking. The full record of each session stays in `~/.local/state/tuskfish/<owner>-<name>/<feature>/sessions/`.
+
+Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "no" where a "yes" ignores a warning or gives a permission. What was typed before the question appeared is discarded.
+
 While something runs, `docker ps --filter name=tuskfish` shows who is working: `tuskfish-interview-...`, `tuskfish-planner-...`, `tuskfish-checks-...`. `tuskfish-proxy` stays: it is the network filter that every agent goes through.
 
 `run` can be repeated: it continues from the last finished step. If you stop in the middle of Verify, Verify starts again.

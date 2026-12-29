@@ -103,7 +103,7 @@ func (f *Flow) analysisStop() error {
 func (f *Flow) approveAnalysis() error {
 	r := f.Feature.Analysis
 	f.say("What Gemini still reports on feature %s:\n%s", f.Feature.ID, bullets(r.Blockers))
-	yes, err := f.Ask.Yes("Go on to the code anyway?")
+	yes, err := f.Ask.Sure("Go on to the code anyway?")
 	if err != nil {
 		return err
 	}

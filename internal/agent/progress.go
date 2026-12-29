@@ -1,0 +1,139 @@
+package agent
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"github.com/lbcosta/tuskfish/internal/sandbox"
+)
+
+// quiet is how long an agent may say nothing before the watcher says that it
+// is still there.
+const quiet = time.Minute
+
+// watcher tells, one line for each action, what the agent is doing. It reads
+// the session's output as it comes and never fails: it only informs.
+type watcher struct {
+	out   io.Writer
+	acts  func(line []byte) []string
+	start time.Time
+	done  chan struct{}
+	gone  sync.WaitGroup
+
+	mu   sync.Mutex
+	last time.Time
+	rest []byte // the line that is not complete yet
+}
+
+func watch(out io.Writer, acts func([]byte) []string) *watcher {
+	w := &watcher{out: out, acts: acts, start: time.Now(), last: time.Now(), done: make(chan struct{})}
+	w.gone.Go(func() { w.beat(quiet) })
+	return w
+}
+
+func (w *watcher) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.rest = append(w.rest, p...)
+	for {
+		line, rest, found := bytes.Cut(w.rest, []byte("\n"))
+		if !found {
+			return len(p), nil
+		}
+		w.rest = rest
+		for _, act := range w.acts(line) {
+			w.say(act)
+		}
+	}
+}
+
+func (w *watcher) say(what string) {
+	w.last = time.Now()
+	_, _ = fmt.Fprintf(w.out, "  %6s  %s\n", time.Since(w.start).Round(time.Second), what)
+}
+
+// beat shows that a long silence is thinking, not a hang.
+func (w *watcher) beat(every time.Duration) {
+	tick := time.NewTicker(every / 4)
+	defer tick.Stop()
+	for {
+		select {
+		case <-w.done:
+			return
+		case <-tick.C:
+			w.mu.Lock()
+			if time.Since(w.last) >= every {
+				w.say("still working")
+			}
+			w.mu.Unlock()
+		}
+	}
+}
+
+// stop waits for the last line, so that nothing is written after the session.
+func (w *watcher) stop() {
+	close(w.done)
+	w.gone.Wait()
+}
+
+type claudeAct struct {
+	Type    string `json:"type"`
+	Message struct {
+		Content []struct {
+			Type  string `json:"type"`
+			Name  string `json:"name"`
+			Input struct {
+				File    string `json:"file_path"`
+				Pattern string `json:"pattern"`
+				Query   string `json:"query"`
+				URL     string `json:"url"`
+				Command string `json:"command"`
+			} `json:"input"`
+		} `json:"content"`
+	} `json:"message"`
+}
+
+var verbs = map[string]string{
+	"Read": "reads", "Write": "writes", "Edit": "edits", "Glob": "looks for files", "Grep": "searches for",
+	"WebSearch": "searches the web for", "WebFetch": "opens", "Bash": "runs", "StructuredOutput": "hands in the answer",
+}
+
+func claudeActs(line []byte) []string {
+	var e claudeAct
+	if json.Unmarshal(line, &e) != nil || e.Type != "assistant" {
+		return nil
+	}
+	var acts []string
+	for _, c := range e.Message.Content {
+		if c.Type != "tool_use" {
+			continue
+		}
+		i := c.Input
+		what := cmp.Or(i.File, i.Pattern, i.Query, i.URL, i.Command)
+		acts = append(acts, plain(cmp.Or(verbs[c.Name], c.Name)+" "+strings.TrimPrefix(what, sandbox.Work+"/")))
+	}
+	return acts
+}
+
+// plain makes one short line of a text written by an agent, without the
+// control characters that could change what the terminal shows.
+func plain(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return ' '
+		}
+		return r
+	}, s)
+	r := []rune(strings.Join(strings.Fields(s), " "))
+	if len(r) > 100 {
+		return string(r[:100]) + "…"
+	}
+	return string(r)
+}

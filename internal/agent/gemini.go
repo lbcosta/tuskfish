@@ -160,3 +160,5 @@ func (r geminiResult) fill(s Session, out *Outcome) error {
 	out.Problem = strings.Join(p, "; ")
 	return nil
 }
+
+func geminiActs([]byte) []string { return nil }

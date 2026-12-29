@@ -270,7 +270,7 @@ func (c *CLI) flow(ctx context.Context, repo gitx.Repo, store feature.Store, f *
 		Checks: checks.Checker{Containers: c.Docker, Modules: checks.ModulesDir(dirs.Cache, filepath.Base(store.Dir))},
 		Agents: &agent.Runner{
 			Containers: c.Docker, Logins: keys, LogDir: filepath.Join(f.Dir, "sessions"),
-			Env: flow.Telemetry(f.Meter, version()), Record: f.Record,
+			Env: flow.Telemetry(f.Meter, version()), Record: f.Record, Progress: c.Out,
 		},
 	}, nil
 }

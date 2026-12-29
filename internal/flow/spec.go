@@ -22,7 +22,27 @@ func tempDir() (string, func(), error) {
 type specGaps struct {
 	Understanding string    `json:"understanding" doc:"In your own words, up to 8 short plain lines: what changes for the user, what stays out and the hardest case."`
 	Blockers      []specGap `json:"blockers"`
-	Observations  []string  `json:"observations"`
+	Notes         []note    `json:"notes"`
+}
+
+// note is an observation about the spec, with what the reader advises.
+type note struct {
+	Text       string `json:"text" doc:"What was noticed, in one plain sentence."`
+	WorthIt    bool   `json:"worth_fixing" doc:"true if you would change the spec before approving it, false if it can stay as it is."`
+	IfLeftAsIs string `json:"if_left_as_is" doc:"What happens if nobody does anything, in one plain sentence."`
+}
+
+// sorted splits the notes into the ones worth fixing and the others.
+func sorted(notes []note) (worth, rest []string) {
+	for _, n := range notes {
+		text := n.Text + " If left as is: " + n.IfLeftAsIs
+		if n.WorthIt {
+			worth = append(worth, text)
+		} else {
+			rest = append(rest, text)
+		}
+	}
+	return worth, rest
 }
 
 type specGap struct {
@@ -91,7 +111,7 @@ func (f *Flow) outOfRounds(hash string) {
 	f.say("Gemini already read this spec %d times, the limit in workflow.yaml. It will not be called again: the decision is yours.", f.Feature.SpecRounds)
 	last := feature.Review{Hash: hash}
 	if r := f.Feature.SpecReview; r != nil {
-		last.Blockers, last.Observations, last.Understanding = r.Blockers, r.Observations, r.Understanding
+		last.Blockers, last.WorthFixing, last.Observations, last.Understanding = r.Blockers, r.WorthFixing, r.Observations, r.Understanding
 	}
 	f.Feature.SpecReview = &last
 }
@@ -127,12 +147,13 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 	defer remove()
 	settled, known := f.settled(dir)
 	f.say("Gemini is reading the spec, without having seen the interview...")
-	request := "Review the spec in " + f.Feature.Spec() + ".\n\n" + prompt("blocking.md") + "\n\n" + prompt("constraints.md") + known
+	request := "Review the spec in " + f.Feature.Spec() + ".\n\n" + prompt("blocking.md") + "\n\n" + prompt("constraints.md") + "\n\n" + prompt("notes.md") + known
 	got, _, err := agent.Ask[specGaps](ctx, f.Agents, f.session("goldfish-spec", "goldfish-spec", dir, request))
 	if err != nil {
 		return err
 	}
-	r := feature.Review{Hash: hash, Observations: got.Observations, Understanding: strings.TrimSpace(got.Understanding)}
+	worth, rest := sorted(got.Notes)
+	r := feature.Review{Hash: hash, WorthFixing: worth, Observations: rest, Understanding: strings.TrimSpace(got.Understanding)}
 	for _, b := range got.Blockers {
 		if slices.Contains(settled, b.Settled) {
 			f.say("Left out, because you already settled %s: %s", b.Settled, b.Problem)
@@ -160,9 +181,7 @@ func (f *Flow) reviewed() error {
 		f.say("Gemini's reading is off for this feature, by the draw.")
 	}
 	f.sayUnderstanding(*r)
-	for _, o := range r.Observations {
-		f.say("Note: %s", o)
-	}
+	f.sayNotes(*r)
 	if len(r.Blockers) > 0 && f.Feature.SpecRounds < f.Config.Goldfish.MaxRounds {
 		return f.stop("chat", "Gemini found %d gap(s):\n- %s\nThe interview will receive this list.", len(r.Blockers), strings.Join(r.Blockers, "\n- "))
 	}
@@ -180,6 +199,15 @@ func (f *Flow) sayUnderstanding(r feature.Review) {
 	}
 }
 
+func (f *Flow) sayNotes(r feature.Review) {
+	if len(r.WorthFixing) > 0 {
+		f.say("Notes worth fixing before you approve (tuskfish chat %s takes them to the interview):\n%s", f.Feature.ID, bullets(r.WorthFixing))
+	}
+	if len(r.Observations) > 0 {
+		f.say("Notes you can ignore:\n%s", bullets(r.Observations))
+	}
+}
+
 // ReviewDir is mounted in the interview's container.
 func ReviewDir(f *feature.Feature) string { return filepath.Join(f.Dir, "review") }
 
@@ -191,7 +219,7 @@ func (f *Flow) writeReview(r feature.Review) error {
 	if understood == "" {
 		understood = "Nobody read the spec."
 	}
-	text := "# Spec review\n\n## What the reader understood\n\n" + understood + "\n\n## Gaps\n\n" + bullets(r.Blockers) + "\n## Notes\n\n" + bullets(r.Observations)
+	text := "# Spec review\n\n## What the reader understood\n\n" + understood + "\n\n## Gaps\n\n" + bullets(r.Blockers) + "\n## Notes worth fixing\n\n" + bullets(r.WorthFixing) + "\n## Notes that can be ignored\n\n" + bullets(r.Observations)
 	return workspace.Write(ReviewDir(f.Feature), "spec.md", text)
 }
 
@@ -216,15 +244,16 @@ func (f *Flow) Approve(ctx context.Context) error {
 		return err
 	}
 	r := f.Feature.SpecReview
-	question := "Have you read the spec, and do you approve it?"
+	question, confirm := "Have you read the spec, and do you approve it?", f.Ask.Yes
 	if len(r.Blockers) > 0 {
+		confirm = f.Ask.Sure
 		question = fmt.Sprintf("The spec still has %d gap(s) that Gemini reported. Do you approve it anyway?", len(r.Blockers))
 	}
 	f.say("Feature %s: %s, with %d criteria.\n%s", f.Feature.ID, s.Title, len(s.Criteria), f.path(f.Feature.Spec()))
 	if err := f.sayGlossary(ctx); err != nil {
 		return err
 	}
-	yes, err := f.Ask.Yes(question)
+	yes, err := confirm(question)
 	if err != nil || !yes {
 		return or(err, f.stop("chat", "Spec not approved."))
 	}

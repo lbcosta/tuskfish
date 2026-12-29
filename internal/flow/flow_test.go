@@ -152,7 +152,7 @@ func newBench(t *testing.T) *bench {
 	b := &bench{origin: origin, t: t, out: &bytes.Buffer{}, cast: actors{}, store: store}
 	b.Flow = &Flow{Feature: f, Config: cfg, Out: b.out, Checks: checks.Checker{Containers: b.cast, Modules: filepath.Join(top, "modules")}, Agents: &agent.Runner{Containers: b.cast, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record}}
 	b.writeSpec(goodSpec)
-	b.cast["goldfish-spec"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Observations: []string{}} }
+	b.cast["goldfish-spec"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Notes: []note{}} }
 	b.cast["planner"] = func(string, string) any { return goodPlan() }
 	b.cast["tester"] = func(dir, _ string) any { b.write(dir, testsFile, goodTests); return testsAnswer{} }
 	b.cast["goldfish-analyze"] = func(string, string) any { return analysis{[]analysisGap{}, []string{}} }
@@ -270,7 +270,7 @@ func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
 				t.Errorf("%s in the reviewer's copy: %v", name, err)
 			}
 		}
-		return specGaps{Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept."}}, Observations: []string{}}
+		return specGaps{Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept."}}, Notes: []note{}}
 	}
 	b.wantStop(b.Check(t.Context(), false), "negative", "chat")
 	review, err := workspace.Read(ReviewDir(b.Feature), "spec.md")

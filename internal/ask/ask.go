@@ -6,17 +6,23 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
+	"syscall"
 )
 
 // Terminal asks questions on Out and reads answers from In.
 type Terminal struct {
-	Out io.Writer
-	in  *bufio.Reader
+	Out  io.Writer
+	in   *bufio.Reader
+	file *os.File // the input, when it is a file
 }
 
 // New returns a Terminal.
-func New(in io.Reader, out io.Writer) *Terminal { return &Terminal{Out: out, in: bufio.NewReader(in)} }
+func New(in io.Reader, out io.Writer) *Terminal {
+	file, _ := in.(*os.File)
+	return &Terminal{Out: out, in: bufio.NewReader(in), file: file}
+}
 
 // ErrClosed means the input ended before an answer.
 var ErrClosed = errors.New("the input ended before the answer")
@@ -78,8 +84,46 @@ func (t *Terminal) Choice(question string, options ...string) (int, error) {
 	}
 }
 
-// Yes asks a question that only "yes" confirms.
-func (t *Terminal) Yes(question string) (bool, error) {
-	i, err := t.Choice(question, "yes", "no")
-	return i == 0 && err == nil, err
+// Yes asks for a yes or a no. Enter alone means yes.
+func (t *Terminal) Yes(question string) (bool, error) { return t.confirm(question, "[Y/n]", "y") }
+
+// Sure is Yes for what ignores a warning or gives a permission. Enter alone
+// means no.
+func (t *Terminal) Sure(question string) (bool, error) { return t.confirm(question, "[y/N]", "n") }
+
+// YesOrNo has no default: the answer has to be typed.
+func (t *Terminal) YesOrNo(question string) (bool, error) { return t.confirm(question, "[y/n]", "") }
+
+func (t *Terminal) confirm(question, options, enter string) (bool, error) {
+	t.forget()
+	for {
+		_, _ = fmt.Fprintf(t.Out, "%s %s ", question, options)
+		s, err := t.line()
+		if err != nil {
+			return false, err
+		}
+		if s == "" {
+			s = enter
+		}
+		switch strings.ToLower(s) {
+		case "y", "yes":
+			return true, nil
+		case "n", "no":
+			return false, nil
+		}
+		_, _ = fmt.Fprintln(t.Out, "Answer y or n.")
+	}
+}
+
+// forget drops what was typed before the question appeared: an Enter pressed
+// while an agent worked must not approve what comes next. It does nothing when
+// the input is not a terminal.
+func (t *Terminal) forget() {
+	if t.file == nil {
+		return
+	}
+	const flush, input = 0x540B, 0 // TCFLSH and TCIFLUSH of Linux
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, t.file.Fd(), flush, input); e == 0 {
+		_, _ = t.in.Discard(t.in.Buffered())
+	}
 }

@@ -154,7 +154,7 @@ func (c *CLI) change(_ context.Context, args []string) error {
 		return err
 	}
 	n.When = []string{DuringPlan, DuringPR, AfterMerge}[when]
-	contradicts, err := c.Ask.Yes("Does it contradict a sentence of the original request?")
+	contradicts, err := c.Ask.YesOrNo("Does it contradict a sentence of the original request?")
 	if err != nil {
 		return err
 	}

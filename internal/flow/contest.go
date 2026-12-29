@@ -40,7 +40,7 @@ func (f *Flow) contests(ctx context.Context) error {
 	agreed := make([]bool, len(list))
 	for i, c := range list {
 		f.say("\nGemini said:   %s\nThe interview: it is not a gap, because %s says \"%s\"", c.Gap, c.File, c.Quote)
-		if agreed[i], err = f.Ask.Yes("Do you agree that it is not a gap?"); err != nil {
+		if agreed[i], err = f.Ask.Sure("Do you agree that it is not a gap?"); err != nil {
 			return err
 		}
 	}

@@ -54,6 +54,7 @@ func (d Doctor) Run(ctx context.Context) error {
 	}
 	show(d.project(ctx))
 	show(d.machine(ctx))
+	show(d.models(ctx))
 	if !ok {
 		return ErrFailed
 	}
@@ -79,9 +80,6 @@ func (d Doctor) project(ctx context.Context) []Line {
 	lines = append(lines, result(err, config.File+" is valid"))
 	if err != nil {
 		return lines
-	}
-	if p := c.Pending(); len(p) > 0 {
-		lines = append(lines, Line{Text: "choose in " + config.File + " the model of: " + strings.Join(p, ", ")})
 	}
 	files, err := d.Repo.Git(ctx, "ls-files", "-co", "--exclude-standard", "--", "AGENTS.md", "*/AGENTS.md")
 	if err == nil {

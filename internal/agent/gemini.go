@@ -17,14 +17,10 @@ import (
 // prepareGemini gives the session a copy of the login, without the files that
 // would bring instructions or MCP servers from other places.
 func prepareGemini(r *Runner, s Session, _, schema, home string, b *sandbox.Box) error {
-	from, err := r.Logins.Gemini()
-	if err != nil {
+	if err := r.Logins.CopyGemini(home); err != nil {
 		return err
 	}
 	to := filepath.Join(home, ".gemini")
-	if err := os.CopyFS(to, os.DirFS(from)); err != nil {
-		return err
-	}
 	for _, name := range []string{"GEMINI.md", "AGENTS.md", "config/mcp_config.json"} {
 		if err := os.Remove(filepath.Join(to, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err

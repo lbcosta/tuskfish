@@ -218,7 +218,12 @@ func TestResearchOnlyOnSitesTheMaintainerAllowed(t *testing.T) {
 		return p
 	}
 	command, reach := "", ""
-	b.cast["watch"] = func(c, s string) any { command, reach = c, s; return nil }
+	b.cast["watch"] = func(c, s string) any {
+		if strings.Contains(c, "--agent planner") {
+			command, reach = c, s
+		}
+		return nil
+	}
 	b.wantStop(b.Run(t.Context()), "How does rounding work? (go.dev, blog.example)", "approve")
 	b.wantStop(b.Run(t.Context()), "How does rounding work?", "approve")
 	if strings.Contains(command, "WebFetch") || strings.Contains(command, "WebSearch") || reach != "" {

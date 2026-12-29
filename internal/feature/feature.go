@@ -62,6 +62,31 @@ type State struct {
 	Tasks        []plan.Task   `json:"tasks,omitempty"`
 	Lookups      []plan.Lookup `json:"lookups,omitempty"`  // research the Planner asked for
 	NoSites      []string      `json:"no_sites,omitempty"` // sites the maintainer refused
+
+	Red          string   `json:"red,omitempty"`           // commit of the current acceptance tests
+	TestFeedback string   `json:"test_feedback,omitempty"` // why the tests must change
+	Edited       []Edited `json:"edited,omitempty"`        // earlier tests that the tests agent changed
+
+	Analysis       *Review `json:"analysis,omitempty"`
+	AnalysisRounds int     `json:"analysis_rounds,omitempty"`
+	AnalysisOK     bool    `json:"analysis_ok,omitempty"` // no blocker, or the maintainer accepted them
+
+	Done     []string       `json:"done,omitempty"`     // tasks committed in this plan
+	Built    []string       `json:"built,omitempty"`    // criteria that passed, in any plan of this feature
+	Disputes map[string]int `json:"disputes,omitempty"` // tests refused by the Builder, per task
+
+	WantPaths []string `json:"want_paths,omitempty"` // sensitive files that wait for the maintainer
+	Paths     []string `json:"paths,omitempty"`      // sensitive files the maintainer allowed
+	NoPaths   []string `json:"no_paths,omitempty"`   // sensitive files the maintainer refused
+	Lines     int      `json:"lines,omitempty"`      // code lines the maintainer accepted above the limit
+}
+
+// Edited is an earlier test that the tests agent changed. It may fail until
+// the feature is ready, and the pull request lists it.
+type Edited struct {
+	Where string `json:"where"` // file and declaration
+	Dir   string `json:"dir"`
+	Test  string `json:"test,omitempty"`
 }
 
 // Name is the feature's folder in specs/, such as 001-edit-expense.
@@ -72,6 +97,16 @@ func (s State) Folder() string { return "specs/" + s.Name() }
 
 // Spec is the path of spec.md, relative to the project.
 func (s State) Spec() string { return s.Folder() + "/spec.md" }
+
+// Task returns a task by its ID.
+func (s State) Task(id string) (plan.Task, bool) {
+	for _, t := range s.Tasks {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return plan.Task{}, false
+}
 
 // Feature is an open feature.
 type Feature struct {

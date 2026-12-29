@@ -3,6 +3,7 @@ package flow
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"path/filepath"
 	"regexp"
@@ -27,12 +28,27 @@ func (f *Flow) Run(ctx context.Context) error {
 	if hash != f.Feature.ApprovedSpec {
 		return f.stop("check", "The spec is not approved, or it changed after the approval.")
 	}
-	for _, step := range []func(context.Context) error{f.takeNotes, f.clean, f.planStep, f.waitPlan, f.dropNotes} {
+	for {
+		err := f.steps(ctx)
+		if !errors.Is(err, errAgain) {
+			return err
+		}
+	}
+}
+
+// errAgain means that a step sent the work back to an earlier one.
+var errAgain = errors.New("an earlier step must run again")
+
+// steps runs what is missing. Each step does nothing when its result is
+// already there, so a run can stop anywhere and start again.
+func (f *Flow) steps(ctx context.Context) error {
+	for _, step := range []func(context.Context) error{
+		f.takeNotes, f.clean, f.planStep, f.waitPlan, f.dropNotes, f.modules, f.acceptance, f.analyze, f.build, f.size,
+	} {
 		if err := step(ctx); err != nil {
 			return err
 		}
 	}
-	f.say("The plan and %d tasks are ready.", len(f.Feature.Tasks))
 	return nil
 }
 
@@ -116,7 +132,7 @@ func (f *Flow) planRequest(dir string, given plan.Given) (string, error) {
 		text += "\n\nThis replaces an earlier plan. Keep what still holds:\n" + string(b)
 	}
 	if f.Feature.PlanFeedback != "" {
-		text += "\n\nThe maintainer refused the earlier plan and said:\n" + f.Feature.PlanFeedback
+		text += "\n\nThe earlier plan was refused. Reasons:\n" + f.Feature.PlanFeedback
 	}
 	return text, nil
 }
@@ -174,6 +190,8 @@ func (f *Flow) savePlan(ctx context.Context, p plan.Plan) error {
 	// The tasks stay out of the approval: Verify adds tasks along the way.
 	f.Feature.Plan, f.Feature.Tasks, f.Feature.PlanFiles = &p, tasks, names
 	f.Feature.PlanSpec, f.Feature.ApprovedPlan, f.Feature.PlanFeedback, f.Feature.Lookups = f.Feature.ApprovedSpec, "", "", nil
+	f.Feature.Red, f.Feature.Done, f.Feature.Disputes = "", nil, nil
+	f.redoAnalysis()
 	return f.Feature.Save()
 }
 
@@ -216,7 +234,7 @@ func (f *Flow) waitPlan(context.Context) error {
 
 const wideHelp = "tuskfish cannot make that pull request yet. Make it, merge it, and start this feature again from the new main. If you do not want it, say in the next command what the plan must do instead."
 
-func (f *Flow) approvePlan() error {
+func (f *Flow) approvePlan(ctx context.Context) error {
 	if f.Feature.Plan == nil || f.Feature.PlanSpec != f.Feature.ApprovedSpec {
 		return f.stop("run", "The spec is already approved, and the plan does not exist yet.")
 	}
@@ -230,7 +248,7 @@ func (f *Flow) approvePlan() error {
 	}
 	reasons := f.Feature.Plan.NeedsApproval(f.Config.MCP.Allowed)
 	if len(reasons) == 0 || hash == f.Feature.ApprovedPlan {
-		return f.stop("run", "Nothing waits for your approval.")
+		return f.approveRest(ctx)
 	}
 	f.say("Plan of feature %s\n\n%s\n\nIt needs you because:\n%s", f.Feature.ID, f.Feature.Plan.Summary, bullets(reasons))
 	f.sayRefusedNotes()

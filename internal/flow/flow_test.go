@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/lbcosta/tuskfish/internal/agent"
 	"github.com/lbcosta/tuskfish/internal/ask"
+	"github.com/lbcosta/tuskfish/internal/checks"
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/gitx"
@@ -28,7 +30,10 @@ type actors map[string]func(dir, request string) any
 
 func (actors) Image(_ context.Context, name string) (string, error) { return name, nil }
 func (actors) EnsureNetwork(context.Context) error                  { return nil }
-func (a actors) Run(_ context.Context, b sandbox.Box) error {
+func (a actors) Run(ctx context.Context, b sandbox.Box) error {
+	if b.Image == sandbox.Checks {
+		return tool(ctx, b)
+	}
 	name, request := "", ""
 	for i, arg := range b.Command {
 		if arg == "--agent" {
@@ -57,6 +62,16 @@ func (a actors) Run(_ context.Context, b sandbox.Box) error {
 	line, _ := json.Marshal(out)
 	_, _ = b.Stdout.Write(append(line, '\n'))
 	return nil
+}
+
+// tool runs the tests on this computer. gitleaks has its own test.
+func tool(ctx context.Context, b sandbox.Box) error {
+	if b.Command[0] != "go" {
+		return nil
+	}
+	cmd := exec.CommandContext(ctx, "go", b.Command[1:]...)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = b.Mounts[0].Host, b.Stdout, b.Stderr
+	return cmd.Run()
 }
 
 type bench struct {
@@ -94,12 +109,13 @@ func must(t *testing.T, err error) {
 
 func newBench(t *testing.T) *bench {
 	t.Helper()
+	t.Parallel()
 	ctx, top := t.Context(), t.TempDir()
 	origin, main := gitx.Repo{Dir: filepath.Join(top, "origin")}, gitx.Repo{Dir: filepath.Join(top, "app")}
 	must(t, os.Mkdir(origin.Dir, 0o700))
 	_, _, err := scaffold.Write(origin.Dir, scaffold.Project, scaffold.Values{Maintainer: "someone"})
 	must(t, err)
-	for name, text := range map[string]string{"constitution.md": "Be simple.\n", "go.mod": "module app\n\ngo 1.27\n", "app.go": "package app\n", "specs/000-old/spec.md": "old\n"} {
+	for name, text := range map[string]string{"constitution.md": "Be simple.\n", "go.mod": "module app\n\ngo 1.27\n", "app.go": stubCode, "app_test.go": oldTest, "specs/000-old/spec.md": "old\n"} {
 		must(t, workspace.Write(origin.Dir, name, text))
 	}
 	_, err = origin.Git(ctx, "init", "-q", "-b", "main")
@@ -119,10 +135,66 @@ func newBench(t *testing.T) *bench {
 	must(t, logins.SaveClaude("sk-ant-"+"oat01-"+strings.Repeat("a", 30)))
 	must(t, workspace.Write(top, "logins/gemini-home/.gemini/login", "x"))
 	b := &bench{t: t, out: &bytes.Buffer{}, cast: actors{}, store: store}
-	b.Flow = &Flow{Feature: f, Config: cfg, Out: b.out, Agents: &agent.Runner{Containers: b.cast, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record}}
+	b.Flow = &Flow{Feature: f, Config: cfg, Out: b.out, Checks: checks.Checker{Containers: b.cast, Modules: filepath.Join(top, "modules")}, Agents: &agent.Runner{Containers: b.cast, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record}}
 	b.writeSpec(goodSpec)
 	b.cast["goldfish-spec"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Observations: []string{}} }
+	b.cast["planner"] = func(string, string) any { return goodPlan() }
+	b.cast["tester"] = func(dir, _ string) any { b.write(dir, testsFile, goodTests); return testsAnswer{} }
+	b.cast["goldfish-analyze"] = func(string, string) any { return analysis{[]analysisGap{}, []string{}} }
+	b.cast["builder"] = func(dir, _ string) any {
+		b.write(dir, "app.go", goodCode)
+		return built{Subject: "feat: add numbers.", Report: "Done."}
+	}
 	return b
+}
+
+const (
+	testsFile = "acceptance_001_test.go"
+	goodTests = `package app
+
+import "testing"
+
+func TestF001AC01Sum(t *testing.T) {
+	if v, _ := Sum("1", "2"); v != 3 {
+		t.Error(v)
+	}
+}
+
+func TestF001AC02Text(t *testing.T) {
+	if _, err := Sum("x", "2"); err == nil || err.Error() != "número inválido" {
+		t.Error(err)
+	}
+}
+`
+	stubCode = "package app\n\nfunc Sum(a, b string) (int, error) { return 0, nil }\n"
+	goodCode = `package app
+
+import (
+	"errors"
+	"strconv"
+)
+
+func Sum(a, b string) (int, error) {
+	x, err := strconv.Atoi(a)
+	y, other := strconv.Atoi(b)
+	if err != nil || other != nil {
+		return 0, errors.New("número inválido")
+	}
+	return x + y, nil
+}
+`
+)
+
+func (b *bench) write(dir, name, text string) {
+	b.t.Helper()
+	must(b.t, workspace.Write(dir, name, text))
+}
+
+func (b *bench) log() string {
+	b.t.Helper()
+	out, err := b.Feature.Repo().Git(b.t.Context(), "log", "--reverse", "--format=%s")
+	must(b.t, err)
+	return out
 }
 
 func (b *bench) writeSpec(text string) {
@@ -243,7 +315,7 @@ func TestPlanGoesOnByItself(t *testing.T) {
 		t.Error("the plan was asked again")
 	}
 	log, _ := b.Feature.Repo().Git(t.Context(), "log", "--format=%an %s")
-	if strings.Count(log, "tuskfish docs:") != 2 {
+	if strings.Count(log, "tuskfish ") != 5 {
 		t.Error(log)
 	}
 }

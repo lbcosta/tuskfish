@@ -51,6 +51,7 @@ type Session struct {
 	Home     string   // kept between sessions when set; needed to resume
 	Resume   string   // session to continue
 	Sites    []string // hosts the agent may open, besides the ones it needs to work
+	Mounts   []sandbox.Mount
 }
 
 // Outcome is what a session left behind, valid or not.
@@ -164,7 +165,7 @@ func (r *Runner) box(ctx context.Context, kind agentKind, s Session, home string
 	image, err := r.Containers.Image(ctx, kind.image)
 	b := sandbox.Box{
 		Image: image, Net: sandbox.Agents, Sites: s.Sites, Timeout: time.Duration(s.Minutes) * time.Minute,
-		Mounts:  append(s.workspace(), sandbox.Mount{Host: home, Path: sandbox.Home}),
+		Mounts:  append(append(s.workspace(), sandbox.Mount{Host: home, Path: sandbox.Home}), s.Mounts...),
 		Secrets: map[string]string{},
 	}
 	if r.Env != nil {

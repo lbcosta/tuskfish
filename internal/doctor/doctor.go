@@ -70,7 +70,7 @@ func result(err error, good string) Line {
 func (d Doctor) project(ctx context.Context) []Line {
 	_, _, gh := d.Repo.GitHub(ctx)
 	lines := []Line{
-		result(help(gh, "Create the repository in https://github.com/new and run: git remote add origin ADDRESS"), "the project is on GitHub"),
+		result(help(gh, "Create the repository in https://github.com/new and run: git remote add origin ADDRESS"), "the project has a GitHub address"),
 		result(NoClaudeFile(d.Repo.Dir), "no CLAUDE.md takes the place of AGENTS.md"),
 		result(MemoryOff(d.Repo.Dir), "Claude's automatic memory is off"),
 		result(exists(d.Repo.Dir, "constitution.md", "the constitution interview"), "the constitution exists"),

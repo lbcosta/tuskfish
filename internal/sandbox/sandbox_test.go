@@ -128,6 +128,27 @@ func TestOnlyTheRunWithSitesReachesThem(t *testing.T) {
 	}
 }
 
+func TestAClosedFilterLeavesNoVolume(t *testing.T) {
+	d := needDocker(t)
+	if err := d.EnsureNetwork(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	name, remove, err := d.openSites(t.Context(), []string{"example.com"}, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mounts, err := d.output(t.Context(), "inspect", "--format", "{{range .Mounts}}{{.Name}} {{end}}", name)
+	remove()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range strings.Fields(mounts) {
+		if _, err := d.output(t.Context(), "volume", "inspect", v); err == nil {
+			t.Error("a volume outlived the filter:", v)
+		}
+	}
+}
+
 // A name of its own keeps this test away from the filter in use.
 func TestRunsThatStartTogetherShareTheProxy(t *testing.T) {
 	d := needDocker(t)
@@ -136,7 +157,7 @@ func TestRunsThatStartTogetherShareTheProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	name := "tuskfish-together-" + strings.ToLower(rand.Text()[:12])
-	t.Cleanup(func() { _ = exec.Command("docker", "rm", "--force", name).Run() })
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "--force", "--volumes", name).Run() })
 	const runs = 4
 	failed := make(chan error, runs)
 	for range runs {

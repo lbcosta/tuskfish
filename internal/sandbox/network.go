@@ -55,7 +55,7 @@ func (d Docker) ensureProxy(ctx context.Context, name, image string) error {
 		return nil
 	}
 	if err == nil {
-		if _, err := d.output(ctx, "rm", "--force", name); err != nil {
+		if _, err := d.output(ctx, "rm", "--force", "--volumes", name); err != nil {
 			return err
 		}
 	}
@@ -106,7 +106,7 @@ func (d Docker) openSites(ctx context.Context, hosts []string, limit time.Durati
 	}
 	name = proxy + "-" + strings.ToLower(rand.Text()[:12])
 	remove = func() {
-		_ = exec.Command("docker", "rm", "--force", name).Run()
+		_ = exec.Command("docker", "rm", "--force", "--volumes", name).Run()
 		_ = os.RemoveAll(dir)
 	}
 	if err := d.startSites(ctx, name, image, filepath.Join(dir, "sites.txt"), hosts, limit); err != nil {

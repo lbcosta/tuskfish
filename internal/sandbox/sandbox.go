@@ -120,7 +120,7 @@ func (d Docker) Run(ctx context.Context, b Box) error {
 	err := cmd.Run()
 	if ctx.Err() != nil {
 		// Covers a container that was still being created when the kill arrived.
-		_ = exec.Command("docker", "rm", "--force", name).Run()
+		_ = exec.Command("docker", "rm", "--force", "--volumes", name).Run()
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return ErrTimeout

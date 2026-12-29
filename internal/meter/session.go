@@ -23,8 +23,9 @@ import (
 const builderTools = "Bash,Read,Edit,Write,Glob,Grep,WebSearch"
 
 // settings refuse, without asking the maintainer, what Claude Code would ask
-// about. Questions and plans still reach the maintainer.
-const settings = `{"autoMemoryEnabled":false,"hooks":{"PermissionRequest":[{"matcher":"^(?!AskUserQuestion$|ExitPlanMode$).*","hooks":[{"type":"command","command":"cat >/dev/null; echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PermissionRequest\",\"decision\":{\"behavior\":\"deny\",\"message\":\"Not on the list of allowed actions.\"}}}'"}]}]}}`
+// about. Questions and plans still reach the maintainer. Auto mode is off: it
+// would replace the list of allowed actions with the judgment of a classifier.
+const settings = `{"autoMemoryEnabled":false,"disableAutoMode":"disable","hooks":{"PermissionRequest":[{"matcher":"^(?!AskUserQuestion$|ExitPlanMode$).*","hooks":[{"type":"command","command":"cat >/dev/null; echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PermissionRequest\",\"decision\":{\"behavior\":\"deny\",\"message\":\"Not on the list of allowed actions.\"}}}'"}]}]}}`
 
 // simpleHome keeps one Claude folder for each feature of the simple flow.
 func (s *Store) simpleHome(id string) string { return s.path("homes", id+"-"+Simple) }

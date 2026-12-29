@@ -3,6 +3,9 @@ package cli
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
+	"io"
 	"strings"
 
 	"github.com/lbcosta/tuskfish/internal/checks"
@@ -54,27 +57,51 @@ func (c *CLI) status(ctx context.Context, args []string) error {
 // run leads the feature on. When it stops, the reason stays in the feature and
 // the maintainer gets a notice.
 func (c *CLI) run(ctx context.Context, args []string) error {
-	id, err := one(args, "run")
+	id, step, err := stepped(args, "run")
 	if err != nil {
 		return err
 	}
 	return c.withFlow(ctx, id, func(f *flow.Flow) error {
-		err := f.Run(ctx)
-		f.Feature.Stopped = ""
-		if err != nil {
-			f.Feature.Stopped = err.Error()
-		}
-		if e := f.Feature.Save(); e != nil {
-			return errors.Join(err, e)
-		}
-		if err == nil || ctx.Err() != nil {
-			return err
-		}
-		if e := f.Report(ctx, err); e != nil {
-			c.say("Could not notify through GitHub: %v\n", e)
-		}
-		return err
+		f.Step = step
+		return c.lead(ctx, f)
 	})
+}
+
+// stepped reads the arguments of the commands that can go one step at a time.
+func stepped(args []string, command string) (id string, step bool, err error) {
+	fs := flag.NewFlagSet(command, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.BoolVar(&step, "step", false, "")
+	if err := fs.Parse(args); err != nil {
+		return "", false, fmt.Errorf("use: tuskfish %s 001 or tuskfish %s -step 001", command, command)
+	}
+	id, err = one(fs.Args(), command)
+	return id, step, err
+}
+
+func (c *CLI) lead(ctx context.Context, f *flow.Flow) error {
+	err := f.Run(ctx)
+	f.Feature.Stopped = ""
+	if err != nil {
+		f.Feature.Stopped = err.Error()
+	}
+	if e := f.Feature.Save(); e != nil {
+		return errors.Join(err, e)
+	}
+	if !unexpected(ctx, err) {
+		return err
+	}
+	if e := f.Report(ctx, err); e != nil {
+		c.say("Could not notify through GitHub: %v\n", e)
+	}
+	return err
+}
+
+// unexpected tells a stop that deserves a notice from one that the maintainer
+// caused at the terminal.
+func unexpected(ctx context.Context, err error) bool {
+	stop, _ := errors.AsType[flow.Stop](err)
+	return err != nil && ctx.Err() == nil && !stop.ByHand
 }
 
 func (c *CLI) ci(ctx context.Context, _ []string) error {

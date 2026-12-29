@@ -32,10 +32,14 @@ type Flow struct {
 	Ask     *ask.Terminal
 	Out     io.Writer
 	Version string // of tuskfish, for the telemetry
+	Step    bool   // wait for the maintainer after each step
 }
 
 // Stop is a pause that waits for the maintainer. It is not a defect.
-type Stop struct{ Reason, Next string }
+type Stop struct {
+	Reason, Next string
+	ByHand       bool // the maintainer chose to stop, so they need no notice
+}
 
 func (s Stop) Error() string {
 	return s.Reason + "\nTo go on: " + s.Next
@@ -44,7 +48,7 @@ func (s Stop) Error() string {
 func (f *Flow) say(format string, args ...any) { _, _ = fmt.Fprintf(f.Out, format+"\n", args...) }
 
 func (f *Flow) stop(next, format string, args ...any) error {
-	return Stop{Reason: fmt.Sprintf(format, args...), Next: "tuskfish " + next + " " + f.Feature.ID}
+	return Stop{Reason: fmt.Sprintf(format, args...), Next: f.command(next)}
 }
 
 // spec reads and hashes the spec, the expected diagrams and the glossary, which

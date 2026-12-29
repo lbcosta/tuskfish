@@ -40,13 +40,17 @@ func (f *Flow) acceptance(ctx context.Context) error {
 	}
 	defer w.remove()
 	var problems []string
-	for range f.Config.Builder.MaxAttempts {
+	limit := f.Config.Builder.MaxAttempts
+	for n := 1; n <= limit; n++ {
 		var v verdict
 		if v, problems, err = f.testsRound(ctx, s, before, w, problems); err != nil {
 			return err
 		}
 		if len(problems) == 0 {
 			return f.saveTests(ctx, v)
+		}
+		if err := f.pauseRefused(ctx, "Tester", n, limit, problems); err != nil {
+			return err
 		}
 	}
 	return f.stop("run", "The acceptance tests did not pass the check:\n- %s", strings.Join(problems, "\n- "))
@@ -160,7 +164,10 @@ func (f *Flow) saveTests(ctx context.Context, v verdict) error {
 	}
 	f.Feature.Red, f.Feature.TestFeedback = f.Feature.Head, ""
 	f.redoAnalysis()
-	return f.Feature.Save()
+	if err := f.Feature.Save(); err != nil {
+		return err
+	}
+	return f.pause(ctx, "The acceptance tests are ready, and they fail as they should."+f.change(), f.next(""), f.Feature.Folder()+"/red")
 }
 
 func earlier(d guard.Decl) feature.Edited {

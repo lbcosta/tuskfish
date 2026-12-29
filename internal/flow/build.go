@@ -55,11 +55,15 @@ func (f *Flow) build(ctx context.Context) error {
 	c := &crew{}
 	defer c.leave()
 	for t := f.nextTask(""); t != nil; t = f.nextTask(t.Seam) {
-		if f.green(*t, now) {
+		skipped := f.green(*t, now)
+		if skipped {
 			// The code of an earlier task or plan already meets these criteria.
 			err = or(f.Feature.Record("build-skipped", map[string]any{"task": t.ID}), f.done(*t))
 		} else {
 			now, err = f.buildTask(ctx, s, *t, now, c)
+		}
+		if err == nil {
+			err = f.pauseTask(ctx, *t, skipped)
 		}
 		if err != nil {
 			return err
@@ -176,7 +180,7 @@ func (f *Flow) attempts(ctx context.Context, s spec.Spec, t plan.Task, before ch
 		}
 		v, problems := verdict{}, []string{useless}
 		if useless == "" {
-			if err := f.objection(t, got); err != nil {
+			if err := f.objection(ctx, t, got); err != nil {
 				return before, "", err
 			}
 			if v, problems, err = f.judgeTask(ctx, t, before, c.dir); err != nil {
@@ -190,6 +194,9 @@ func (f *Flow) attempts(ctx context.Context, s spec.Spec, t plan.Task, before ch
 			return v.results, "", f.commitTask(ctx, t, got, v, notes)
 		}
 		f.say("%s: attempt %d refused, with %d problem(s).", t.ID, n, len(problems))
+		if err := f.pauseRefused(ctx, "Builder", n, f.Config.Builder.MaxAttempts, problems); err != nil {
+			return before, "", err
+		}
 		news = refused(problems)
 		_, _ = fmt.Fprintf(&tried, "Attempt %d. The Builder said: %s\n\nThe checks said:\n%s\n", n, got.Report, bullets(problems))
 	}
@@ -312,9 +319,9 @@ func (f *Flow) sensitive(changed []string) ([]string, error) {
 }
 
 // objection handles a Builder that says the test or the task is wrong.
-func (f *Flow) objection(t plan.Task, got built) error {
+func (f *Flow) objection(ctx context.Context, t plan.Task, got built) error {
 	if got.WrongTask != "" {
-		return f.stop("chat", "The Builder says that %s cannot be done as planned: %s\nYou can change the spec in the interview, or try again with: tuskfish run %s", t.ID, got.WrongTask, f.Feature.ID)
+		return f.stop("chat", "The Builder says that %s cannot be done as planned: %s\nYou can change the spec in the interview, or try again with: %s", t.ID, got.WrongTask, f.command("run"))
 	}
 	if got.WrongTest == "" {
 		return nil
@@ -331,10 +338,13 @@ func (f *Flow) objection(t plan.Task, got built) error {
 		if err := f.Feature.Save(); err != nil {
 			return err
 		}
-		return f.stop("chat", "The Builder and the Tester disagree on %s. The Builder says: %s\nYou can make the spec clearer in the interview, or try again with: tuskfish run %s", t.ID, got.WrongTest, f.Feature.ID)
+		return f.stop("chat", "The Builder and the Tester disagree on %s. The Builder says: %s\nYou can make the spec clearer in the interview, or try again with: %s", t.ID, got.WrongTest, f.command("run"))
 	}
 	f.say("The Builder says that a test contradicts the spec. The Tester will check.")
-	return or(f.sendBack(nil, []string{"The Builder says a test contradicts the spec. Check it against the spec, not against the code: " + got.WrongTest}), errAgain)
+	if err := f.sendBack(nil, []string{"The Builder says a test contradicts the spec. Check it against the spec, not against the code: " + got.WrongTest}); err != nil {
+		return err
+	}
+	return or(f.pause(ctx, "The Builder's reason: "+got.WrongTest, f.next("")), errAgain)
 }
 
 var typePrefix = regexp.MustCompile(`^[a-z]+(\([^)]*\))?!?:\s*`)

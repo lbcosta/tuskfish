@@ -266,16 +266,19 @@ func (c *CLI) check(ctx context.Context, args []string) error {
 }
 
 func (c *CLI) approve(ctx context.Context, args []string) error {
-	id, err := one(args, "approve")
+	id, step, err := stepped(args, "approve")
 	if err != nil {
 		return err
 	}
 	var log string
 	err = c.withFlow(ctx, id, func(f *flow.Flow) error {
-		id, log = f.Feature.ID, filepath.Join(f.Feature.Dir, "run.log")
-		return f.Approve(ctx)
+		id, log, f.Step = f.Feature.ID, filepath.Join(f.Feature.Dir, "run.log"), step
+		if err := f.Approve(ctx); err != nil || !step {
+			return err
+		}
+		return c.lead(ctx, f)
 	})
-	if err != nil {
+	if err != nil || step {
 		return err
 	}
 	return c.background(id, log)

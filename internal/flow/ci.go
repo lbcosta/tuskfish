@@ -70,7 +70,7 @@ func (c CI) modules(ctx context.Context, dir string) error {
 func (c CI) stages(ctx context.Context, cfg config.Config, in *inspection) error {
 	f := &Flow{Config: cfg, Checks: c.Checks, Out: c.Out}
 	ok := true
-	for _, s := range []stage{{"tests", c.tests}, {"static", f.static}, {"dependencies", f.dependencies}, {"security", f.security}} {
+	for _, s := range []stage{{"tests", "", c.tests}, {"static", "", f.static}, {"dependencies", "", f.dependencies}, {"security", "", f.security}} {
 		in.notes = nil
 		bad, err := s.run(ctx, in)
 		if err != nil {

@@ -249,7 +249,7 @@ func (f *Flow) Notify(ctx context.Context, text string) error {
 // Report tells the maintainer why a run ended early. The details stay on
 // their computer.
 func (f *Flow) Report(ctx context.Context, err error) error {
-	why, next := "stopped on an error", "tuskfish run "+f.Feature.ID
+	why, next := "stopped on an error", f.command("run")
 	var stop Stop
 	var quota agent.QuotaError
 	switch {

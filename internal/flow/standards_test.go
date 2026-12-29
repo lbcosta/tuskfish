@@ -77,7 +77,7 @@ func TestReadersOnlyInformAboutStyleAndExtras(t *testing.T) {
 func TestStandardsReaderThatFailsDoesNotStop(t *testing.T) {
 	b := approved(t)
 	b.cast["goldfish-standards"] = func(string, string) any { return "no answer" }
-	if pr := b.pull(); !strings.Contains(pr, "This reading did not run: the answer of agent goldfish-standards is not valid") {
+	if pr := b.pull(); !strings.Contains(pr, "This reading did not run: the answer of the Standards Reviewer is not valid") {
 		t.Error(pr)
 	}
 	if got := b.Feature.Stages[6]; got.Result != feature.Skipped {

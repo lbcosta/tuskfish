@@ -24,15 +24,29 @@ The agents' account must not be yours: GitHub does not let anyone approve their 
 | Command | What it does |
 | --- | --- |
 | `tuskfish chat` | Interviews you and writes the spec |
-| `tuskfish check 001` | Checks the spec and asks Gemini to read it |
+| `tuskfish check 001` | Checks the spec and asks the Spec Reviewer to read it |
 | `tuskfish approve 001` | Approves the spec, and later the sites to research, the plan or a sensitive file |
 | `tuskfish run 001` | Goes on until the pull request, or until it needs you |
 | `tuskfish run -step 001` | The same, but after each step it shows what was done, where to read it and what comes next, and waits for you. `approve -step` approves and goes on in this mode |
 | `tuskfish status 001` | Shows where the feature is and why it stopped |
 
-While an agent works, the terminal shows one line for each thing it does, such as `reads app.go`, with the time since the session started. For Claude it also shows a summary of its reasoning, in lines that start with `thinks:`. The program of Gemini does not show its reasoning. After 30 seconds of silence a line says that the agent is still working and the last thing seen. The full record of each session stays in `~/.local/state/tuskfish/<owner>-<name>/<feature>/sessions/`.
+While an agent works, the terminal shows one line for each thing it does, such as `reads app.go`, with the time since the session started. For the agents that write it also shows a summary of the reasoning, in lines that start with `thinks:`. The program of the reviewers does not show it. After 30 seconds of silence a line says that the agent is still working and the last thing seen. The full record of each session stays in `~/.local/state/tuskfish/<owner>-<name>/<feature>/sessions/`.
 
-What Gemini finds has one of three levels:
+The screens call each agent by its role. The model behind it is in `workflow.yaml`:
+
+| On the screen | In `workflow.yaml` | What it does |
+| --- | --- | --- |
+| Planner | `planner` | Writes the plan |
+| Tester | `tester` | Writes the acceptance tests, before the code |
+| Builder | `builder` | Writes the code |
+| Spec Reviewer | `goldfish-spec` | Reads the spec without having seen the interview |
+| Plan and Test Reviewer | `goldfish-analyze` | Checks whether the spec, the plan, the tasks and the tests agree |
+| Code Reviewer | `goldfish-converge` | Compares the code with the spec |
+| Standards Reviewer | `goldfish-standards` | Reads the change against the project's rules |
+
+Claude and Gemini appear only where you deal with the accounts: `login` and `doctor`.
+
+What a reviewer finds has one of three levels:
 
 | Level | Meaning | What happens |
 | --- | --- | --- |
@@ -40,7 +54,7 @@ What Gemini finds has one of three levels:
 | Recommended | It would change what is built or tested, and the fix is small | You decide. `tuskfish chat 001` takes it to the interview |
 | Optional | Wording, organization, or a case too rare to matter | Nothing. You can leave it |
 
-The definition that Gemini receives is in `templates/prompts/notes.md`.
+The definition that the reviewers receive is in `templates/prompts/notes.md`.
 
 Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "no" where a "yes" ignores a warning, gives a permission, deletes something or sends something to GitHub. What was typed before the question appeared is discarded.
 

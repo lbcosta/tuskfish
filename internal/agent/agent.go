@@ -92,14 +92,14 @@ func (e QuotaError) Error() string {
 	if !e.Resets.IsZero() {
 		when = ". It comes back on " + e.Resets.Local().Format("Jan 2 at 15:04")
 	}
-	return "the quota ran out during the session of agent " + e.Agent + when
+	return "the quota ran out during the session of the " + config.Title(e.Agent) + when
 }
 
 // InvalidError means the session ran but its answer cannot be used.
 type InvalidError struct{ Agent, Problem string }
 
 func (e InvalidError) Error() string {
-	return fmt.Sprintf("the answer of agent %s is not valid: %s", e.Agent, e.Problem)
+	return fmt.Sprintf("the answer of the %s is not valid: %s", config.Title(e.Agent), e.Problem)
 }
 
 // Ask opens a session and reads its answer as T. An invalid answer gets one

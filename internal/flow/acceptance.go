@@ -167,7 +167,11 @@ func (f *Flow) saveTests(ctx context.Context, v verdict) error {
 	if err := f.Feature.Save(); err != nil {
 		return err
 	}
-	return f.pause(ctx, "The acceptance tests are ready, and they fail as they should."+f.change(), f.next(""), f.Feature.Folder()+"/red")
+	change, err := f.change(ctx)
+	if err != nil {
+		return err
+	}
+	return f.pause(ctx, "The acceptance tests are ready, and they fail as they should."+change, f.next(""), f.Feature.Folder()+"/red")
 }
 
 func earlier(d guard.Decl) feature.Edited {

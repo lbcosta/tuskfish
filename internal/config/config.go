@@ -27,6 +27,26 @@ var (
 	efforts      = []string{"low", "medium", "high", "xhigh", "max"}
 )
 
+// titles are the names the maintainer sees. The program behind each agent is a
+// setting, so the screens never mention it.
+var titles = map[string]string{
+	"planner":            "Planner",
+	"tester":             "Tester",
+	"builder":            "Builder",
+	"goldfish-spec":      "Spec Reviewer",
+	"goldfish-analyze":   "Plan and Test Reviewer",
+	"goldfish-converge":  "Code Reviewer",
+	"goldfish-standards": "Standards Reviewer",
+}
+
+// Title is how the screens call an agent.
+func Title(agent string) string {
+	if t := titles[agent]; t != "" {
+		return t
+	}
+	return strings.TrimSpace("agent " + agent)
+}
+
 // Model is the exact model of one agent. Effort applies to Claude only.
 type Model struct {
 	Model  string `yaml:"model" json:"model"`

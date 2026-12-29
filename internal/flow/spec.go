@@ -88,7 +88,7 @@ func (f *Flow) checkSpec(s spec.Spec, hash string) error {
 
 // outOfRounds keeps the last blockers and hands the decision to the maintainer.
 func (f *Flow) outOfRounds(hash string) {
-	f.say("Gemini already read this spec %d times, the limit in workflow.yaml. It will not be called again: the decision is yours.", f.Feature.SpecRounds)
+	f.say("The Spec Reviewer already read this spec %d times, the limit in workflow.yaml. It will not be called again: the decision is yours.", f.Feature.SpecRounds)
 	last := feature.Review{Hash: hash}
 	if r := f.Feature.SpecReview; r != nil {
 		last.Blockers, last.Recommended, last.Optional, last.Understanding = r.Blockers, r.Recommended, r.Optional, r.Understanding
@@ -126,7 +126,7 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 	}
 	defer remove()
 	settled, known := f.settled(dir)
-	f.say("Gemini is reading the spec, without having seen the interview...")
+	f.say("The Spec Reviewer is reading the spec, without having seen the interview...")
 	request := "Review the spec in " + f.Feature.Spec() + ".\n\n" + prompt("blocking.md") + "\n\n" + prompt("constraints.md") + "\n\n" + prompt("notes.md") + known
 	got, _, err := agent.Ask[specGaps](ctx, f.Agents, f.session("goldfish-spec", "goldfish-spec", dir, request))
 	if err != nil {
@@ -158,12 +158,12 @@ func (f *Flow) reviewed() error {
 		return err
 	}
 	if r.Skipped {
-		f.say("Gemini's reading is off for this feature, by the draw.")
+		f.say("The Spec Reviewer is off for this feature, by the draw.")
 	}
 	f.sayUnderstanding(*r)
 	f.sayNotes(*r)
 	if len(r.Blockers) > 0 && f.Feature.SpecRounds < f.Config.Goldfish.MaxRounds {
-		return f.stop("chat", "Gemini found %d gap(s):\n- %s\nThe interview will receive this list.", len(r.Blockers), strings.Join(r.Blockers, "\n- "))
+		return f.stop("chat", "The Spec Reviewer found %d gap(s):\n- %s\nThe interview will receive this list.", len(r.Blockers), strings.Join(r.Blockers, "\n- "))
 	}
 	for _, b := range r.Blockers {
 		f.say("Open gap: %s", b)
@@ -175,7 +175,7 @@ func (f *Flow) reviewed() error {
 // sayUnderstanding shows what the text says to someone who only has the text.
 func (f *Flow) sayUnderstanding(r feature.Review) {
 	if r.Understanding != "" {
-		f.say("\nWhat Gemini understood from the spec:\n%s\nIf this is not what you want, the text is wrong: tuskfish chat %s\n", r.Understanding, f.Feature.ID)
+		f.say("\nWhat the Spec Reviewer understood from the spec:\n%s\nIf this is not what you want, the text is wrong: tuskfish chat %s\n", r.Understanding, f.Feature.ID)
 	}
 }
 
@@ -228,10 +228,10 @@ func (f *Flow) Approve(ctx context.Context) error {
 	switch {
 	case len(r.Blockers) > 0:
 		confirm = f.Ask.Sure
-		question = fmt.Sprintf("The spec still has %d gap(s) that Gemini reported. Do you approve it anyway?", len(r.Blockers))
+		question = fmt.Sprintf("The spec still has %d gap(s) that the Spec Reviewer reported. Do you approve it anyway?", len(r.Blockers))
 	case len(r.Recommended) > 0:
 		confirm = f.Ask.Sure
-		question = fmt.Sprintf("Gemini recommends %d change(s) in the spec. Do you approve it as it is?", len(r.Recommended))
+		question = fmt.Sprintf("The Spec Reviewer recommends %d change(s) in the spec. Do you approve it as it is?", len(r.Recommended))
 	}
 	f.say("Feature %s: %s, with %d criteria.\n%s", f.Feature.ID, s.Title, len(s.Criteria), f.path(f.Feature.Spec()))
 	if err := f.sayGlossary(ctx); err != nil {

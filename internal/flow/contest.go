@@ -39,7 +39,7 @@ func (f *Flow) contests(ctx context.Context) error {
 	// Every answer first: a closed terminal in the middle leaves all as it was.
 	agreed := make([]bool, len(list))
 	for i, c := range list {
-		f.say("\nGemini said:   %s\nThe interview: it is not a gap, because %s says \"%s\"", c.Gap, c.File, c.Quote)
+		f.say("\nThe Spec Reviewer said: %s\nThe interview says: it is not a gap, because %s says \"%s\"", c.Gap, c.File, c.Quote)
 		if agreed[i], err = f.Ask.Sure("Do you agree that it is not a gap?"); err != nil {
 			return err
 		}

@@ -29,7 +29,7 @@ const usageText = `tuskfish: takes a feature from the request to the pull reques
   tuskfish chat constitution   interview that writes the project's constitution
   tuskfish chat                starts a feature and opens the spec interview
   tuskfish chat 001            goes back to the interview of feature 001
-  tuskfish check 001           checks the spec and asks Gemini to read it
+  tuskfish check 001           checks the spec and asks the Spec Reviewer to read it
   tuskfish approve 001         approves the spec, the sites to research or the plan, and goes on
   tuskfish run 001             takes the feature to the PR, or resumes where it stopped
   tuskfish run -step 001       the same, but waits for you after each step (also: approve -step)
@@ -39,7 +39,7 @@ const usageText = `tuskfish: takes a feature from the request to the pull reques
 
 Only for measured features:
   tuskfish chat -meter 07          links the feature to request 07 of the meter
-  tuskfish check -skip-review 001  skips Gemini's reading, if the draw said so
+  tuskfish check -skip-review 001  skips the Spec Reviewer, if the draw said so
 `
 
 // CLI runs the commands.
@@ -95,7 +95,7 @@ func (c *CLI) init(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	c.say("\nLeft for you:\n1. Read %s and choose the Gemini models\n2. Run: tuskfish chat constitution\n3. Run: tuskfish doctor\n4. Push everything to main\n", config.File)
+	c.say("\nLeft for you:\n1. Read %s and choose the models of the reviewers\n2. Run: tuskfish chat constitution\n3. Run: tuskfish doctor\n4. Push everything to main\n", config.File)
 	return nil
 }
 

@@ -38,7 +38,7 @@ func TestOneStepAtATime(t *testing.T) {
 	must(t, b.Run(t.Context()))
 	b.wantPauses(
 		"Feature 001, one step at a time.", "The plan is ready, with 1 task(s)", "The acceptance tests are ready",
-		"Gemini found nothing that blocks", "T-01 (AC-01, AC-02) is ready", "Verify, tests: passed", "Verify, static: passed",
+		"The Plan and Test Reviewer found nothing that blocks", "T-01 (AC-01, AC-02) is ready", "Verify, tests: passed", "Verify, static: passed",
 		"Verify, dependencies: passed", "Verify, security: passed", "Verify, convergence: passed", "Verify, standards: passed",
 		"Verify, measurement did not run",
 	)
@@ -61,7 +61,7 @@ func TestStopAndGoOn(t *testing.T) {
 	b.out.Reset()
 	b.answers("yes", "no")
 	b.wantStop(b.Run(t.Context()), "You stopped here", "run -step")
-	b.wantPauses("Feature 001, one step at a time.", "Gemini found nothing that blocks")
+	b.wantPauses("Feature 001, one step at a time.", "The Plan and Test Reviewer found nothing that blocks")
 }
 
 func TestStopBeforeSending(t *testing.T) {

@@ -53,6 +53,7 @@ type Session struct {
 	Turns    int      // Claude only
 	Home     string   // kept between sessions when set; needed to resume
 	Resume   string   // session to continue
+	Spent    float64  // cost that the resumed conversation had already reported
 	Sites    []string // hosts the agent may open, besides the ones it needs to work
 	Mounts   []sandbox.Mount
 	Direct   []string // hosts of the agents' network, reached without the proxy
@@ -68,6 +69,7 @@ type Outcome struct {
 	Seconds int      `json:"seconds"`
 	Turns   int      `json:"turns"`
 	CostUSD float64  `json:"cost_usd,omitempty"`
+	Total   float64  `json:"total_usd,omitempty"` // cost of the whole conversation so far
 	Tokens  int      `json:"tokens,omitempty"`
 	Quota   *Quota   `json:"quota,omitempty"`
 	Denied  []string `json:"denied,omitempty"`

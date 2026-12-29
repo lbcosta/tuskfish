@@ -178,12 +178,12 @@ func TestTuskfishRecords(t *testing.T) {
 	s, state := fresh(t), t.TempDir()
 	dir := state + "/me-app/001"
 	must(t, os.MkdirAll(dir+"/interview/.claude/projects/x", 0o700))
-	os.WriteFile(dir+"/state.json", []byte(`{"meter":"07"}`), 0o600)
+	branch(t, dir, t.TempDir())
 	os.WriteFile(dir+"/interview/.claude/projects/x/a.jsonl", []byte(`{"type":"user","message":{"content":"oi"}}`), 0o600)
 	os.WriteFile(dir+"/interview/.claude/.claude.json", []byte(`{"account":"x"}`), 0o600)
 	from, err := tuskfishFeature(state, "07")
 	must(t, err)
-	must(t, s.keepRecords("07", Tuskfish, from))
+	must(t, s.keepRecords(t.Context(), "07", Tuskfish, from))
 	if got, _ := s.answers("07", Tuskfish); got != "- oi\n" {
 		t.Errorf("answers = %q", got)
 	}

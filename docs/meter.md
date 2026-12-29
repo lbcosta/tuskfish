@@ -41,7 +41,7 @@ The measurements live in `~/.local/share/tuskfish-meter` (or `METER_DIR`), never
 
 The session of the simple flow has auto mode off, so both flows work from the same list of allowed actions. A command on the list runs without a question, in plan mode too; anything else is refused without one.
 
-`finish` keeps the conversations, the code, the image and the cost, and proves that the saved version opens without internet.
+`finish` keeps the conversations, the code, the image and the cost, for tuskfish also the whole branch of the feature, and proves that the saved version opens without internet.
 
 ## The hidden script
 

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/lbcosta/tuskfish/internal/checks"
+	"github.com/lbcosta/tuskfish/internal/gitx"
 	"github.com/lbcosta/tuskfish/internal/sandbox"
 	"github.com/lbcosta/tuskfish/internal/telemetry"
 	"github.com/lbcosta/tuskfish/internal/workspace"
@@ -87,7 +88,7 @@ func conversations(home string) []string {
 
 // keepRecords copies the conversations and the steps of one version, before
 // Claude Code or a cleanup deletes them. from is empty for the simple flow.
-func (s *Store) keepRecords(id, flow, from string) error {
+func (s *Store) keepRecords(ctx context.Context, id, flow, from string) error {
 	to := s.path("records", id+"-"+flow)
 	home := s.simpleHome(id)
 	if from != "" {
@@ -97,6 +98,9 @@ func (s *Store) keepRecords(id, flow, from string) error {
 				return err
 			}
 		}
+		if err := keepCode(ctx, from, filepath.Join(to, "feature.bundle")); err != nil {
+			return err
+		}
 	}
 	for n, c := range conversations(home) {
 		if err := copyAny(c, filepath.Join(to, "conversations", fmt.Sprintf("%02d.jsonl", n))); err != nil {
@@ -104,6 +108,35 @@ func (s *Store) keepRecords(id, flow, from string) error {
 		}
 	}
 	return nil
+}
+
+// keepCode saves the whole branch of the feature in one file. It holds the code
+// as it was before each fix that Verify asked for, which the branch takes with
+// it when it is deleted.
+func keepCode(ctx context.Context, from, to string) error {
+	b, err := os.ReadFile(filepath.Join(from, "state.json"))
+	if err != nil {
+		return err
+	}
+	var f struct {
+		Tree   string `json:"tree"`
+		Branch string `json:"branch"`
+	}
+	if err := json.Unmarshal(b, &f); err != nil {
+		return fmt.Errorf("state of the feature: %w", err)
+	}
+	if _, err := os.Stat(f.Tree); err != nil {
+		return fmt.Errorf("the folder of the feature is gone, and its code was not kept: %s", f.Tree)
+	}
+	// Git runs inside the feature's folder, so the path cannot be relative.
+	if to, err = filepath.Abs(to); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+		return err
+	}
+	_, err = gitx.Repo{Dir: f.Tree}.Git(ctx, "bundle", "create", to, f.Branch)
+	return err
 }
 
 func copyAny(from, to string) error {

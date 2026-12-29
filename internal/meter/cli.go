@@ -284,7 +284,7 @@ func (c *CLI) quota(ctx context.Context, s *Store) *float64 {
 }
 
 // keep copies the records of a version before they disappear.
-func (c *CLI) keep(s *Store, v versionArgs) error {
+func (c *CLI) keep(ctx context.Context, s *Store, v versionArgs) error {
 	if c.SkipPackage {
 		return nil
 	}
@@ -298,7 +298,7 @@ func (c *CLI) keep(s *Store, v versionArgs) error {
 			return err
 		}
 	}
-	return s.keepRecords(v.feature, v.flow, from)
+	return s.keepRecords(ctx, v.feature, v.flow, from)
 }
 
 func (c *CLI) start(ctx context.Context, args []string) error {
@@ -387,12 +387,12 @@ func (c *CLI) askFinish(f *Finish) error {
 	return nil
 }
 
-func (c *CLI) closable(s *Store, v versionArgs) error {
+func (c *CLI) closable(ctx context.Context, s *Store, v versionArgs) error {
 	f, _, err := s.open(v.feature, v.flow)
 	if err != nil || c.SkipPackage {
 		return err
 	}
-	return errors.Join(f.ready(), c.keep(s, v))
+	return errors.Join(f.ready(), c.keep(ctx, s, v))
 }
 
 func (c *CLI) finish(ctx context.Context, args []string) error {
@@ -404,7 +404,7 @@ func (c *CLI) finish(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := c.closable(s, v); err != nil {
+	if err := c.closable(ctx, s, v); err != nil {
 		return err
 	}
 	fin := Finish{Commit: v.commit}

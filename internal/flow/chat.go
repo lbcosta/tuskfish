@@ -1,9 +1,11 @@
 package flow
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -17,6 +19,7 @@ import (
 	"github.com/lbcosta/tuskfish/internal/login"
 	"github.com/lbcosta/tuskfish/internal/sandbox"
 	"github.com/lbcosta/tuskfish/internal/scaffold"
+	"github.com/lbcosta/tuskfish/internal/telemetry"
 	"github.com/lbcosta/tuskfish/internal/workspace"
 )
 
@@ -56,7 +59,53 @@ func (i Interview) Spec(ctx context.Context, f *feature.Feature) error {
 	if resumable(home) {
 		args = []string{"--continue"}
 	}
-	return i.open(ctx, home, mounts, scaffold.Values{ID: f.ID, MaxCriteria: i.Config.Spec.MaxCriteria}, args)
+	err := i.open(ctx, home, mounts, scaffold.Values{ID: f.ID, MaxCriteria: i.Config.Spec.MaxCriteria}, args)
+	return errors.Join(err, i.recordCost(f, home))
+}
+
+// recordCost adds to the feature's records what the interview cost since the
+// last time. A conversation that cannot be priced is recorded as a problem: it
+// never fails the interview.
+func (i Interview) recordCost(f *feature.Feature, home string) error {
+	out := agent.Outcome{Agent: "planner", Step: telemetry.ChatStep, Model: i.Config.Models["planner"].Model, Effort: i.Config.Models["planner"].Effort}
+	total, calls, err := conversationCost(home)
+	if err == nil && calls == 0 {
+		return nil
+	}
+	if err := f.Reload(); err != nil {
+		return err
+	}
+	if err != nil {
+		out.Problem = "the cost of the interview is unknown: " + err.Error()
+		return f.Record("session", out)
+	}
+	out.Total, out.CostUSD = total, total
+	if total >= f.ChatUSD {
+		out.CostUSD = total - f.ChatUSD
+	}
+	if err := f.Record("session", out); err != nil {
+		return err
+	}
+	f.ChatUSD = total
+	return f.Save()
+}
+
+// conversationCost prices every conversation of a home folder together, so a
+// call that was copied to a second file counts once.
+func conversationCost(home string) (float64, int, error) {
+	prices, err := telemetry.ParsePrices(telemetry.DefaultPrices)
+	if err != nil {
+		return 0, 0, err
+	}
+	var all []io.Reader
+	for _, name := range conversations(home) {
+		b, err := os.ReadFile(name) //nolint:gosec // a conversation in the feature's own folder
+		if err != nil {
+			return 0, 0, err
+		}
+		all = append(all, bytes.NewReader(b), strings.NewReader("\n"))
+	}
+	return telemetry.ConversationCost(io.MultiReader(all...), prices)
 }
 
 func (i Interview) open(ctx context.Context, home string, mounts []sandbox.Mount, v scaffold.Values, args []string) error {
@@ -97,10 +146,12 @@ func (i Interview) open(ctx context.Context, home string, mounts []sandbox.Mount
 	})
 }
 
-func resumable(home string) bool {
-	found, err := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", "*.jsonl"))
-	return err == nil && len(found) > 0
+func conversations(home string) []string {
+	found, _ := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", "*.jsonl")) // the pattern is valid
+	return found
 }
+
+func resumable(home string) bool { return len(conversations(home)) > 0 }
 
 // Draft is the interview of the constitution that is not approved yet: a copy
 // of the project, where the text is written, and the conversation. It outlives

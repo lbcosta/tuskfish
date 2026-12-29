@@ -15,7 +15,8 @@ type worker struct {
 	name, step string
 	dir, home  string
 	readOnly   []string
-	resume     string // conversation to continue; empty starts a new one
+	resume     string  // conversation to continue; empty starts a new one
+	spent      float64 // cost that the conversation has reported
 	remove     func()
 }
 
@@ -53,14 +54,17 @@ func askWorker[T any](ctx context.Context, f *Flow, w *worker, whole, news strin
 	}
 	s := f.session(w.name, w.step, w.dir, request)
 	s.ReadOnly, s.Home, s.Resume = w.readOnly, w.home, w.resume
+	if w.resume != "" {
+		s.Spent = w.spent
+	}
 	s.Tools = []string{"Bash", "Read", "Edit", "Write", "Glob", "Grep"}
 	s.Mounts = []sandbox.Mount{f.Checks.ModulesMount()}
 	v, out, err := agent.Once[T](ctx, f.Agents, s)
 	var invalid agent.InvalidError
 	if errors.As(err, &invalid) {
-		w.resume = ""
+		w.resume, w.spent = "", 0
 		return v, "the session ended without a valid answer: " + invalid.Problem, nil
 	}
-	w.resume = out.Session
+	w.resume, w.spent = out.Session, out.Total
 	return v, "", err
 }

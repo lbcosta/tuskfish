@@ -93,7 +93,13 @@ func readClaude(stream io.Reader, s Session, out *Outcome) error {
 
 func (e claudeEvent) result(s Session, out *Outcome) []string {
 	var p []string
-	out.Turns, out.CostUSD, out.text = e.Turns, e.Cost, string(e.Structured)
+	out.Turns, out.text = e.Turns, string(e.Structured)
+	// Claude Code reports the cost of the whole conversation. A total below what
+	// was already spent can only be of a new one.
+	out.Total, out.CostUSD = e.Cost, e.Cost
+	if e.Cost >= s.Spent {
+		out.CostUSD = e.Cost - s.Spent
+	}
 	if out.text == "" || out.text == "null" {
 		out.text = e.Result
 	}

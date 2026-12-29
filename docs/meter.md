@@ -39,6 +39,8 @@ The measurements live in `~/.local/share/tuskfish-meter` (or `METER_DIR`), never
 | You had a new idea | `meter change 07`, and `meter script 07` if it contradicts the request | |
 | Merge | `meter finish 07 tuskfish -repo DIR` | `meter finish 07 simple -repo DIR` |
 
+The session of the simple flow has auto mode off, so both flows work from the same list of allowed actions. A command on the list runs without a question, in plan mode too; anything else is refused without one.
+
 `finish` keeps the conversations, the code, the image and the cost, and proves that the saved version opens without internet.
 
 ## The hidden script

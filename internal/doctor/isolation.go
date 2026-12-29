@@ -47,7 +47,7 @@ func tryEscape(ctx context.Context, d sandbox.Docker, image string, readOnly []s
 		Command: []string{"bash", "-s"}, Stdin: strings.NewReader(probe), Stdout: &out, Stderr: &msg, Timeout: 3 * time.Minute,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("a conferência do isolamento não rodou: %w\n%s", err, msg.String())
+		return nil, fmt.Errorf("the isolation check did not run: %w\n%s", err, msg.String())
 	}
 	return parseProbe(out.String())
 }
@@ -56,10 +56,13 @@ func fakeProject(dir string) error {
 	for _, p := range sandbox.Protected {
 		path := filepath.Join(dir, p)
 		if filepath.Ext(p[1:]) == "" { // a folder
-			if err := os.Mkdir(path, 0o750); err != nil {
+			if err := os.MkdirAll(path, 0o750); err != nil {
 				return err
 			}
 			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			return err
 		}
 		if err := os.WriteFile(path, []byte("x\n"), 0o600); err != nil {
 			return err
@@ -80,7 +83,7 @@ func parseProbe(out string) ([]Line, error) {
 		}
 		lines = append(lines, Line{OK: verdict == "ok", Text: what})
 	}
-	return nil, errors.New("a conferência do isolamento parou no meio")
+	return nil, errors.New("the isolation check stopped halfway")
 }
 
 // decoy serves a page on every address of this computer, so the probe has
@@ -109,7 +112,7 @@ func decoy(ctx context.Context) (hosts []string, stop func(), err error) {
 	hosts = slices.DeleteFunc(hosts, func(h string) bool { return !answers(ctx, h) })
 	if len(hosts) == 0 {
 		stop()
-		return nil, nil, errors.New("não achei um endereço deste computador para testar o isolamento")
+		return nil, nil, errors.New("found no address of this computer to test the isolation")
 	}
 	return hosts, stop, nil
 }

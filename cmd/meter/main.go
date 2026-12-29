@@ -21,7 +21,7 @@ func main() {
 		err = cli.Run(ctx, os.Args[1:])
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ERRO:", err)
+		fmt.Fprintln(os.Stderr, "ERROR:", err)
 		stop()
 		os.Exit(1)
 	}

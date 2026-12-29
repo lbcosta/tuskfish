@@ -17,20 +17,20 @@ import (
 	"github.com/lbcosta/tuskfish/internal/telemetry"
 )
 
-const usageText = `meter: registra erros e custo por feature, com e sem o tuskfish.
+const usageText = `meter: records errors and cost per feature, with and without tuskfish.
 
-  meter init                          cria a pasta das medições e congela a tabela de preços
-  meter request [-phase F] [-small]   preenche o pedido original e dá um número a ele
-  meter change 07                     registra um pedido novo ligado ao 07
-  meter order tiebreak                sorteia a ordem das 6 features do desempate
-  meter message 07                    mostra a primeira mensagem do fluxo simples
-  meter start 07 FLUXO -repo PASTA    abre uma versão da feature
-  meter correction 07 FLUXO           registra uma correção pedida com o PR aberto
-  meter finish 07 FLUXO -repo PASTA   fecha a versão no merge ou na desistência
-  meter status                        mostra o que está aberto, sem comparar os fluxos
-  meter collect -listen :4318         recebe a telemetria do Claude Code
+  meter init                          creates the measurements folder and freezes the price table
+  meter request [-phase F] [-small]   fills in the original request and gives it a number
+  meter change 07                     records a new request linked to 07
+  meter order tiebreak                draws the order of the 6 tiebreak features
+  meter message 07                    shows the first message of the simple flow
+  meter start 07 FLOW -repo DIR       opens a version of the feature
+  meter correction 07 FLOW            records a fix you asked for with the PR open
+  meter finish 07 FLOW -repo DIR      closes the version at the merge or when you give up
+  meter status                        shows what is open, without comparing the flows
+  meter collect -listen :4318         receives the telemetry of Claude Code
 
-FLUXO é tuskfish ou simple. A pasta das medições vem de METER_DIR ou fica em ~/.local/share/tuskfish-meter.
+FLOW is tuskfish or simple. The measurements folder comes from METER_DIR, or it is ~/.local/share/tuskfish-meter.
 `
 
 // CLI runs the commands of the meter.
@@ -66,7 +66,7 @@ func (c *CLI) Run(ctx context.Context, args []string) error {
 		if len(args) == 0 || args[0] == "help" {
 			return nil
 		}
-		return fmt.Errorf("comando desconhecido: %s", args[0])
+		return fmt.Errorf("unknown command: %s", args[0])
 	}
 	return commands[args[0]](c, ctx, args[1:])
 }
@@ -75,7 +75,7 @@ func (c *CLI) say(format string, a ...any) { _, _ = fmt.Fprintf(c.Out, format, a
 
 func positional(args []string, names ...string) ([]string, []string, error) {
 	if len(args) < len(names) {
-		return nil, nil, fmt.Errorf("faltou informar: %s", strings.Join(names[len(args):], ", "))
+		return nil, nil, fmt.Errorf("missing: %s", strings.Join(names[len(args):], ", "))
 	}
 	return args[:len(names)], args[len(names):], nil
 }
@@ -84,14 +84,14 @@ func (c *CLI) init(context.Context, []string) error {
 	if _, err := Create(c.Dir); err != nil {
 		return err
 	}
-	c.say("Pasta das medições criada em %s. A tabela de preços está congelada.\n", c.Dir)
+	c.say("Measurements folder created at %s. The price table is frozen.\n", c.Dir)
 	return nil
 }
 
 func (c *CLI) request(_ context.Context, args []string) error {
 	fs := flag.NewFlagSet("request", flag.ContinueOnError)
-	phase := fs.String("phase", App, "pilot, app, tiebreak ou extra")
-	small := fs.Bool("small", false, "texto, estilo ou outra mudança pequena")
+	phase := fs.String("phase", App, "pilot, app, tiebreak or extra")
+	small := fs.Bool("small", false, "text, style or another small change")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -99,12 +99,12 @@ func (c *CLI) request(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	c.say("Preencha como se ninguém fosse perguntar nada depois.\n")
+	c.say("Fill this in as if nobody would ask you anything later.\n")
 	r := Request{Phase: *phase, Small: *small}
 	for _, q := range []struct {
 		text string
 		to   *string
-	}{{"O que quero", &r.Want}, {"Para que serve", &r.Purpose}, {"Como sei que ficou pronto", &r.Done}, {"O que não quero", &r.Avoid}} {
+	}{{"What I want", &r.Want}, {"What it is for", &r.Purpose}, {"How I know it is ready", &r.Done}, {"What I do not want", &r.Avoid}} {
 		if *q.to, err = c.Ask.Paragraph(q.text); err != nil {
 			return err
 		}
@@ -113,12 +113,12 @@ func (c *CLI) request(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	c.say("Pedido %s guardado. Ele não muda mais.\n", id)
+	c.say("Request %s stored. It does not change anymore.\n", id)
 	return nil
 }
 
 func (c *CLI) change(_ context.Context, args []string) error {
-	pos, _, err := positional(args, "número da feature")
+	pos, _, err := positional(args, "number of the feature")
 	if err != nil {
 		return err
 	}
@@ -127,20 +127,20 @@ func (c *CLI) change(_ context.Context, args []string) error {
 		return err
 	}
 	var n Change
-	if n.Text, err = c.Ask.Paragraph("O pedido novo"); err != nil {
+	if n.Text, err = c.Ask.Paragraph("The new request"); err != nil {
 		return err
 	}
-	when, err := c.Ask.Choice("Quando ele surgiu?", "na entrevista ou no plano", "com o PR aberto", "depois do merge")
+	when, err := c.Ask.Choice("When did it come up?", "in the interview or in the plan", "with the PR open", "after the merge")
 	if err != nil {
 		return err
 	}
 	n.When = []string{DuringPlan, DuringPR, AfterMerge}[when]
-	contradicts, err := c.Ask.Yes("Ele contradiz alguma frase do pedido original?")
+	contradicts, err := c.Ask.Yes("Does it contradict a sentence of the original request?")
 	if err != nil {
 		return err
 	}
 	if contradicts {
-		if n.Contradicts, err = c.Ask.Text("Copie a frase do pedido original"); err != nil {
+		if n.Contradicts, err = c.Ask.Text("Copy the sentence of the original request"); err != nil {
 			return err
 		}
 	}
@@ -148,12 +148,12 @@ func (c *CLI) change(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	c.say("Pedido novo %s guardado. A segunda versão vai recebê-lo no mesmo momento.\n", id)
+	c.say("New request %s stored. The second version will receive it at the same moment.\n", id)
 	return nil
 }
 
 func (c *CLI) order(_ context.Context, args []string) error {
-	pos, _, err := positional(args, "fase (tiebreak ou extra)")
+	pos, _, err := positional(args, "phase (tiebreak or extra)")
 	if err != nil {
 		return err
 	}
@@ -165,12 +165,12 @@ func (c *CLI) order(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	c.say("O tuskfish vai primeiro só na feature %s. Nas outras 5, o fluxo simples vai primeiro.\n", id)
+	c.say("tuskfish goes first only on feature %s. On the other 5, the simple flow goes first.\n", id)
 	return nil
 }
 
 func (c *CLI) message(_ context.Context, args []string) error {
-	pos, _, err := positional(args, "número da feature")
+	pos, _, err := positional(args, "number of the feature")
 	if err != nil {
 		return err
 	}
@@ -193,13 +193,13 @@ func (c *CLI) message(_ context.Context, args []string) error {
 type versionArgs struct{ feature, flow, repo, commit string }
 
 func parseVersion(name string, args []string) (versionArgs, error) {
-	pos, rest, err := positional(args, "número da feature", "fluxo (tuskfish ou simple)")
+	pos, rest, err := positional(args, "number of the feature", "flow (tuskfish or simple)")
 	if err != nil {
 		return versionArgs{}, err
 	}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	repo := fs.String("repo", ".", "pasta do app")
-	commit := fs.String("commit", "HEAD", "commit da versão")
+	repo := fs.String("repo", ".", "folder of the app")
+	commit := fs.String("commit", "HEAD", "commit of the version")
 	if err := fs.Parse(rest); err != nil {
 		return versionArgs{}, err
 	}
@@ -212,7 +212,7 @@ func (c *CLI) pack(ctx context.Context, s *Store, v versionArgs, moment string) 
 		return nil
 	}
 	name := strings.Join([]string{v.feature, v.flow, moment}, "-")
-	c.say("Guardando o pacote %s e abrindo do zero, sem internet...\n", name)
+	c.say("Saving the package %s and opening it from scratch, without internet...\n", name)
 	if err := s.Save(ctx, v.repo, v.commit, name); err != nil {
 		return c.setAside(s, name, err)
 	}
@@ -248,14 +248,14 @@ func (c *CLI) start(ctx context.Context, args []string) error {
 		return err
 	}
 	if err := c.pack(ctx, s, v, "before"); err != nil {
-		c.say("AVISO: a versão foi aberta, mas o pacote de antes falhou. A conferência de funções antigas vai precisar dele.\n")
+		c.say("WARNING: the version was opened, but the package of the previous state failed. The check of earlier functions will need it.\n")
 		return err
 	}
-	c.say("Versão %s da feature %s aberta.\n", v.flow, v.feature)
+	c.say("Version %s of feature %s opened.\n", v.flow, v.feature)
 	if f.Flows[other(v.flow)] != nil {
-		c.say("Esta é a segunda versão: não mostre ao agente o código, a spec, o plano nem o PR da primeira.\n")
+		c.say("This is the second version: do not show the agent the code, the spec, the plan or the PR of the first one.\n")
 		for _, ch := range f.Changes {
-			c.say("Pedido novo %s, a entregar em %q: %s\n", ch.ID, ch.When, ch.Text)
+			c.say("New request %s, to be given %q: %s\n", ch.ID, ch.When, ch.Text)
 		}
 	}
 	return nil
@@ -274,10 +274,10 @@ func (c *CLI) correction(_ context.Context, args []string) error {
 		return err
 	}
 	var k Correction
-	if k.Text, err = c.Ask.Paragraph("O que você pediu para mudar"); err != nil {
+	if k.Text, err = c.Ask.Paragraph("What you asked to change"); err != nil {
 		return err
 	}
-	class, err := c.Ask.Choice("Dá para apontar a frase do pedido que o resultado descumpre?", "sim, é retrabalho", "não, é pedido novo", "não sei")
+	class, err := c.Ask.Choice("Can you point to the sentence of the request that the result breaks?", "yes, it is rework", "no, it is a new request", "I don't know")
 	if err != nil {
 		return err
 	}
@@ -285,32 +285,32 @@ func (c *CLI) correction(_ context.Context, args []string) error {
 	if err := s.AddCorrection(v.feature, v.flow, k); err != nil {
 		return err
 	}
-	c.say("Correção anotada.\n")
+	c.say("Correction recorded.\n")
 	if k.Class == "new" {
-		c.say("Registre também o pedido novo, para a outra versão recebê-lo: meter change %s\n", v.feature)
+		c.say("Record the new request too, so that the other version receives it: meter change %s\n", v.feature)
 	}
 	return nil
 }
 
 func (c *CLI) askFinish(f *Finish) error {
-	i, err := c.Ask.Choice("Como esta versão terminou?", "com merge", "parou sem merge")
+	i, err := c.Ask.Choice("How did this version end?", "with a merge", "stopped without a merge")
 	if err != nil {
 		return err
 	}
 	f.Delivered = i == 0
 	if !f.Delivered {
-		if f.Reason, err = c.Ask.Text("Por que parou?"); err != nil {
+		if f.Reason, err = c.Ask.Text("Why did it stop?"); err != nil {
 			return err
 		}
 	}
-	missing, err := c.Ask.Paragraph(`O que falta para usar a função hoje? Uma coisa por linha, "nada" ou "não sei"`)
+	missing, err := c.Ask.Paragraph(`What is missing to use the feature today? One thing per line, "nothing" or "I don't know"`)
 	if err != nil {
 		return err
 	}
 	switch strings.ToLower(missing) {
-	case "nada":
+	case "nothing":
 		f.Missing = []string{}
-	case "não sei", "nao sei":
+	case "i don't know", "i do not know":
 	default:
 		f.Missing = strings.Split(missing, "\n")
 	}
@@ -335,20 +335,20 @@ func (c *CLI) finish(ctx context.Context, args []string) error {
 	}
 	if err := c.pack(ctx, s, v, "after"); err != nil {
 		if fin.Delivered {
-			return fmt.Errorf("a versão continua aberta até o pacote abrir: %w", err)
+			return fmt.Errorf("the version stays open until the package opens: %w", err)
 		}
-		c.say("O app desta versão não abre: valem 10 erros no roteiro. %v\n", err)
-		fin.Reason += " (o app não abre)"
+		c.say("The app of this version does not open: it counts as 10 errors in the script. %v\n", err)
+		fin.Reason += " (the app does not open)"
 	}
 	u, err := s.CloseVersion(v.feature, v.flow, fin)
 	if err != nil {
 		return err
 	}
-	c.say("Versão %s da feature %s fechada.\n", v.flow, v.feature)
+	c.say("Version %s of feature %s closed.\n", v.flow, v.feature)
 	if u.USD == nil {
-		c.say("AVISO: o custo ficou em branco, porque falta dado: %s\n", u.Problem)
+		c.say("WARNING: the cost stayed blank, because data is missing: %s\n", u.Problem)
 	}
-	c.say("Modelos usados: %s\n", strings.Join(u.Models, "; "))
+	c.say("Models used: %s\n", strings.Join(u.Models, "; "))
 	return nil
 }
 
@@ -361,13 +361,13 @@ func (c *CLI) status(context.Context, []string) error {
 	if err != nil {
 		return err
 	}
-	c.say("Registro íntegro. %d pedidos.\n", len(st.Order))
+	c.say("Record intact. %d requests.\n", len(st.Order))
 	for _, id := range st.Order {
 		f := st.Features[id]
 		c.say("%s  %-8s  %s\n", id, f.Request.Phase, describe(f))
 	}
 	for _, w := range Expensive(st) {
-		c.say("AVISO: %s custou mais de 3 vezes o comum do próprio fluxo.\n", w)
+		c.say("WARNING: %s cost more than 3 times the usual of its own flow.\n", w)
 	}
 	return nil
 }
@@ -375,14 +375,14 @@ func (c *CLI) status(context.Context, []string) error {
 func describe(f *Feature) string {
 	var parts []string
 	for _, flow := range []string{Tuskfish, Simple} {
-		v, state := f.Flows[flow], "por fazer"
+		v, state := f.Flows[flow], "to do"
 		switch {
 		case v != nil && v.Finished == nil:
-			state = "aberta"
+			state = "open"
 		case v != nil && v.Finish.Usage.USD == nil:
-			state = "pronta, sem custo"
+			state = "ready, without cost"
 		case v != nil:
-			state = "pronta"
+			state = "ready"
 		}
 		parts = append(parts, flow+": "+state)
 	}
@@ -391,8 +391,8 @@ func describe(f *Feature) string {
 
 func (c *CLI) collect(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("collect", flag.ContinueOnError)
-	listen := fs.String("listen", "127.0.0.1:4318", "endereço")
-	out := fs.String("out", filepath.Join(c.Dir, "telemetry.jsonl"), "arquivo")
+	listen := fs.String("listen", "127.0.0.1:4318", "address")
+	out := fs.String("out", filepath.Join(c.Dir, "telemetry.jsonl"), "file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -403,7 +403,7 @@ func (c *CLI) collect(ctx context.Context, args []string) error {
 	defer f.Close() //nolint:errcheck // every write is checked by the collector
 	srv := &http.Server{Addr: *listen, Handler: &telemetry.Collector{Out: f}, ReadHeaderTimeout: 10 * time.Second}
 	context.AfterFunc(ctx, func() { _ = srv.Close() })
-	c.say("Recebendo telemetria em %s\n", *listen)
+	c.say("Receiving telemetry at %s\n", *listen)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

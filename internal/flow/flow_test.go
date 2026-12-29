@@ -1,0 +1,300 @@
+package flow
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/lbcosta/tuskfish/internal/agent"
+	"github.com/lbcosta/tuskfish/internal/ask"
+	"github.com/lbcosta/tuskfish/internal/config"
+	"github.com/lbcosta/tuskfish/internal/feature"
+	"github.com/lbcosta/tuskfish/internal/gitx"
+	"github.com/lbcosta/tuskfish/internal/login"
+	"github.com/lbcosta/tuskfish/internal/plan"
+	"github.com/lbcosta/tuskfish/internal/sandbox"
+	"github.com/lbcosta/tuskfish/internal/scaffold"
+	"github.com/lbcosta/tuskfish/internal/workspace"
+)
+
+// actors answers in place of the agents. Each function gets the agent's copy
+// of the project and the request.
+type actors map[string]func(dir, request string) any
+
+func (actors) Image(_ context.Context, name string) (string, error) { return name, nil }
+func (actors) EnsureNetwork(context.Context) error                  { return nil }
+func (a actors) Run(_ context.Context, b sandbox.Box) error {
+	name, request := "", ""
+	for i, arg := range b.Command {
+		if arg == "--agent" {
+			name = b.Command[i+1]
+		}
+	}
+	if b.Stdin != nil {
+		var in bytes.Buffer
+		_, _ = in.ReadFrom(b.Stdin)
+		request = in.String()
+	} else {
+		request = b.Command[2]
+	}
+	act := a[name]
+	if watch := a["watch"]; watch != nil {
+		watch(strings.Join(b.Command, " "), strings.Join(b.Sites, " "))
+	}
+	if act == nil {
+		return errors.New("nobody plays " + name)
+	}
+	answer, _ := json.Marshal(act(b.Mounts[0].Host, request))
+	out := map[string]any{"type": "result", "subtype": "success", "structured_output": json.RawMessage(answer), "modelUsage": map[string]any{"claude-opus-5-6": 1, "claude-sonnet-5-6": 1}}
+	if b.Image == sandbox.Gemini {
+		out = map[string]any{"type": "result", "status": "SUCCESS", "response": string(answer), "usage": map[string]int{}}
+	}
+	line, _ := json.Marshal(out)
+	_, _ = b.Stdout.Write(append(line, '\n'))
+	return nil
+}
+
+type bench struct {
+	*Flow
+	t     *testing.T
+	out   *bytes.Buffer
+	cast  actors
+	store feature.Store
+}
+
+const goodSpec = `# Add
+
+Goal: add numbers.
+
+For the user: adding now works.
+
+- US-01: As a person, I want to add.
+
+## Out of scope
+
+- Subtracting.
+
+## Acceptance criteria
+
+- AC-01 (US-01, functional): 1 and 2 give 3.
+- AC-02 (US-01, functional): text gives "número inválido".
+`
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newBench(t *testing.T) *bench {
+	t.Helper()
+	ctx, top := t.Context(), t.TempDir()
+	origin, main := gitx.Repo{Dir: filepath.Join(top, "origin")}, gitx.Repo{Dir: filepath.Join(top, "app")}
+	must(t, os.Mkdir(origin.Dir, 0o700))
+	_, _, err := scaffold.Write(origin.Dir, scaffold.Project, scaffold.Values{Maintainer: "someone"})
+	must(t, err)
+	for name, text := range map[string]string{"constitution.md": "Be simple.\n", "go.mod": "module app\n\ngo 1.27\n", "app.go": "package app\n", "specs/000-old/spec.md": "old\n"} {
+		must(t, workspace.Write(origin.Dir, name, text))
+	}
+	_, err = origin.Git(ctx, "init", "-q", "-b", "main")
+	must(t, err)
+	_, err = origin.Commit(ctx, "chore: start", ".")
+	must(t, err)
+	_, err = origin.Git(ctx, "clone", "-q", origin.Dir, main.Dir)
+	must(t, err)
+
+	store, err := feature.NewStore(main, "someone", "app", filepath.Join(top, "state"))
+	must(t, err)
+	f, err := store.Create(ctx, "sum")
+	must(t, err)
+	cfg, err := config.Load(filepath.Join(f.Tree, config.File))
+	must(t, err)
+	logins := login.Store{Dir: filepath.Join(top, "logins")}
+	must(t, logins.SaveClaude("sk-ant-"+"oat01-"+strings.Repeat("a", 30)))
+	must(t, workspace.Write(top, "logins/gemini-home/.gemini/login", "x"))
+	b := &bench{t: t, out: &bytes.Buffer{}, cast: actors{}, store: store}
+	b.Flow = &Flow{Feature: f, Config: cfg, Out: b.out, Agents: &agent.Runner{Containers: b.cast, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record}}
+	b.writeSpec(goodSpec)
+	b.cast["goldfish-spec"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Observations: []string{}} }
+	return b
+}
+
+func (b *bench) writeSpec(text string) {
+	b.t.Helper()
+	must(b.t, workspace.Write(b.Feature.Tree, b.Feature.Spec(), text))
+}
+
+func (b *bench) answers(lines ...string) {
+	b.Ask = ask.New(strings.NewReader(strings.Join(lines, "\n")+"\n"), b.out)
+}
+
+func (b *bench) wantStop(err error, reason, next string) {
+	b.t.Helper()
+	var s Stop
+	if !errors.As(err, &s) || !strings.Contains(s.Reason, reason) || !strings.Contains(s.Next, next) {
+		b.t.Fatalf("want a stop about %q leading to %q, got: %v", reason, next, err)
+	}
+}
+
+func (b *bench) approveSpec() {
+	b.t.Helper()
+	must(b.t, b.Check(b.t.Context(), false))
+	b.answers("yes")
+	must(b.t, b.Approve(b.t.Context()))
+}
+
+func goodPlan() plan.Plan {
+	return plan.Plan{
+		Approach: "One function.", Summary: "One function.",
+		Seams:    []plan.Seam{{ID: "SEAM-01", Interface: "func Sum(a, b string) (int, error)", Files: []string{"app.go"}}},
+		Criteria: []plan.Row{{Criterion: "AC-01", Seam: "SEAM-01", DependsOn: []string{}}, {Criterion: "AC-02", Seam: "SEAM-01", DependsOn: []string{}}},
+		Upkeep:   []plan.Upkeep{}, Packages: []plan.Package{}, MCPs: []string{}, TieBreaks: []plan.TieBreak{}, Contracts: []plan.File{}, ADRs: []plan.ADR{},
+		Designs: []plan.Design{}, Notes: []plan.Answer{}, HardToUndo: []string{}, Lookups: []plan.Lookup{},
+	}
+}
+
+func TestSpecIsCheckedBeforeAnyAgent(t *testing.T) {
+	b := newBench(t)
+	b.cast["goldfish-spec"] = func(string, string) any { t.Error("called for a spec the script refused"); return nil }
+	b.writeSpec(strings.Replace(goodSpec, "Goal:", "Aim:", 1))
+	b.wantStop(b.Check(t.Context(), false), "Goal", "chat")
+	b.wantStop(b.Approve(t.Context()), "has not passed", "check")
+}
+
+func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
+	b := newBench(t)
+	b.cast["goldfish-spec"] = func(dir, _ string) any {
+		for name, want := range map[string]bool{b.Feature.Spec(): true, "app.go": true, "constitution.md": true, "specs/000-old/spec.md": false, ".claude/settings.json": false} {
+			if _, err := workspace.Read(dir, name); (err == nil) != want {
+				t.Errorf("%s in the reviewer's copy: %v", name, err)
+			}
+		}
+		return specGaps{Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept."}}, Observations: []string{}}
+	}
+	b.wantStop(b.Check(t.Context(), false), "negative", "chat")
+	review, err := workspace.Read(ReviewDir(b.Feature), "spec.md")
+	if err != nil || !strings.Contains(review, "negative") {
+		t.Error(review, err)
+	}
+	b.writeSpec(goodSpec + "\nchanged\n")
+	must(t, b.Check(t.Context(), false)) // second and last round: now it is the maintainer's call
+	b.cast["goldfish-spec"] = nil
+	b.writeSpec(goodSpec + "\nchanged again\n")
+	must(t, b.Check(t.Context(), false))
+	b.answers("no")
+	b.wantStop(b.Approve(t.Context()), "not approved", "chat")
+	if !strings.Contains(b.out.String(), "Do you approve it anyway?") {
+		t.Error("open gaps must appear in the question")
+	}
+}
+
+func TestDrawnFeatureSkipsTheReader(t *testing.T) {
+	b := newBench(t)
+	b.cast["goldfish-spec"] = nil
+	must(t, b.Check(t.Context(), true))
+	b.answers("yes")
+	must(t, b.Approve(t.Context()))
+}
+
+func TestChangedSpecLosesTheApproval(t *testing.T) {
+	b := newBench(t)
+	b.wantStop(b.Run(t.Context()), "is not approved", "check")
+	b.approveSpec()
+	b.writeSpec(goodSpec + "\nmore\n")
+	b.wantStop(b.Run(t.Context()), "changed", "check")
+	b.wantStop(b.Approve(t.Context()), "has not passed", "check")
+}
+
+func TestPlanGoesOnByItself(t *testing.T) {
+	b := newBench(t)
+	b.approveSpec()
+	round := 0
+	b.cast["planner"] = func(_, request string) any {
+		round++
+		p := goodPlan()
+		if round == 1 {
+			p.Criteria = p.Criteria[:1]
+		} else if !strings.Contains(request, "AC-02 has no row") {
+			t.Error("the second round must know why the first was refused")
+		}
+		if !strings.Contains(request, "Be simple.") {
+			t.Error("the constitution must be in the request")
+		}
+		if !strings.Contains(request, `<file name="GLOSSARY.md">`) {
+			t.Error("the glossary must be in the request")
+		}
+		return p
+	}
+	must(t, b.Run(t.Context()))
+	if len(b.Feature.Tasks) != 1 || round != 2 {
+		t.Error(b.Feature.Tasks, round)
+	}
+	if text, err := workspace.Read(b.Feature.Tree, b.Feature.Folder()+"/tasks.md"); err != nil || !strings.Contains(text, "AC-01, AC-02") {
+		t.Error(text, err)
+	}
+	must(t, b.Run(t.Context())) // resumes without a new plan
+	if round != 2 {
+		t.Error("the plan was asked again")
+	}
+	log, _ := b.Feature.Repo().Git(t.Context(), "log", "--format=%an %s")
+	if strings.Count(log, "tuskfish docs:") != 2 {
+		t.Error(log)
+	}
+}
+
+func TestPlanThatNeedsTheMaintainer(t *testing.T) {
+	b := newBench(t)
+	b.approveSpec()
+	b.cast["planner"] = func(_, request string) any {
+		p := goodPlan()
+		p.DataModel = "A table."
+		if strings.Contains(request, "no database") {
+			p.DataModel, p.ADRs = "", []plan.ADR{{Title: "Keep a file", Content: "Because."}}
+		}
+		return p
+	}
+	b.wantStop(b.Run(t.Context()), "changes the stored data", "approve")
+	b.answers("no", "no database", "")
+	b.wantStop(b.Approve(t.Context()), "refused", "run")
+	b.wantStop(b.Run(t.Context()), "Keep a file", "approve")
+	if _, err := workspace.Read(b.Feature.Tree, b.Feature.Folder()+"/data-model.md"); err == nil {
+		t.Error("a file of the refused plan is still there")
+	}
+	b.answers("yes")
+	must(t, b.Approve(t.Context()))
+	must(t, b.Run(t.Context()))
+	if !strings.Contains(b.out.String(), "file://"+b.Feature.Tree) {
+		t.Error("the approval must link to the whole plan")
+	}
+}
+
+func TestForeignChangesStopTheRun(t *testing.T) {
+	b := newBench(t)
+	b.approveSpec()
+	must(t, workspace.Write(b.Feature.Tree, "app.go", "package other\n"))
+	b.wantStop(b.Run(t.Context()), "There are changes made outside", "run")
+	_, err := b.Feature.Repo().Git(t.Context(), "-c", "user.name=x", "-c", "user.email=x@localhost", "commit", "-qam", "x")
+	must(t, err)
+	b.wantStop(b.Run(t.Context()), "did not make", "run")
+}
+
+func TestConstitutionKeepsOnlyItsFiles(t *testing.T) {
+	before, after := t.TempDir(), t.TempDir()
+	if _, err := constitutionFiles(before, after); err == nil {
+		t.Error("an interview without a constitution is not finished")
+	}
+	for name, text := range map[string]string{"constitution.md": "new", "docs/adr/0001-x.md": "a", "app.go": "sneaky"} {
+		must(t, workspace.Write(after, name, text))
+	}
+	must(t, workspace.Write(before, "constitution.md", "old"))
+	got, err := constitutionFiles(before, after)
+	if err != nil || strings.Join(got, " ") != "constitution.md docs/adr/0001-x.md" {
+		t.Error(got, err)
+	}
+}

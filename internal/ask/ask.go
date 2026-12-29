@@ -19,7 +19,7 @@ type Terminal struct {
 func New(in io.Reader, out io.Writer) *Terminal { return &Terminal{Out: out, in: bufio.NewReader(in)} }
 
 // ErrClosed means the input ended before an answer.
-var ErrClosed = errors.New("a entrada terminou antes da resposta")
+var ErrClosed = errors.New("the input ended before the answer")
 
 func (t *Terminal) line() (string, error) {
 	s, err := t.in.ReadString('\n')
@@ -37,13 +37,13 @@ func (t *Terminal) Text(question string) (string, error) {
 		if err != nil || s != "" {
 			return s, err
 		}
-		_, _ = fmt.Fprintln(t.Out, `Escreva algo. Se não souber, responda "não sei".`)
+		_, _ = fmt.Fprintln(t.Out, `Write something. If you do not know, answer "I don't know".`)
 	}
 }
 
 // Paragraph accepts several lines and stops at an empty one.
 func (t *Terminal) Paragraph(question string) (string, error) {
-	first, err := t.Text(question + " (linha vazia termina)")
+	first, err := t.Text(question + " (an empty line ends it)")
 	if err != nil {
 		return "", err
 	}
@@ -74,12 +74,12 @@ func (t *Terminal) Choice(question string, options ...string) (int, error) {
 				return i, nil
 			}
 		}
-		_, _ = fmt.Fprintln(t.Out, "Responda com o número de uma das opções.")
+		_, _ = fmt.Fprintln(t.Out, "Answer with the number of one of the options.")
 	}
 }
 
-// Yes asks a question that only "sim" confirms.
+// Yes asks a question that only "yes" confirms.
 func (t *Terminal) Yes(question string) (bool, error) {
-	i, err := t.Choice(question, "sim", "não")
+	i, err := t.Choice(question, "yes", "no")
 	return i == 0 && err == nil, err
 }

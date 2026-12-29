@@ -10,7 +10,7 @@ tuskfish is a terminal program that drives AI agents from a feature request to a
 
 ## Rules
 
-- Language: English for code, comments, commits, docs and templates. Brazilian Portuguese for what the maintainer reads to decide or answer: terminal messages, issues, pull requests, and the spec template's text.
+- Language: English for everything, including terminal messages, issues, pull requests and specs. The only exceptions are the agents' conversations with the maintainer and the text on the screens of the applications they build: Brazilian Portuguese.
 - Instruction files for other projects live only in `templates/`, named so that no tool loads them (`AGENTS.md.tmpl`, `dot-claude/`). `internal/repoguard` fails the build otherwise.
 - Tests that need a sample project create it with `t.TempDir()`, never inside this repository: the rules above would be loaded there too.
 - This repository is public. Never commit measurements, hidden test scripts, telemetry, tokens, e-mail addresses, or the text of real feature requests.

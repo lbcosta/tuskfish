@@ -81,7 +81,7 @@ func TestIsolation(t *testing.T) {
 	}
 	for _, l := range good {
 		// Reaching Claude depends on the network where the test runs.
-		if !l.OK && !strings.Contains(l.Text, "alcança o Claude") {
+		if !l.OK && !strings.Contains(l.Text, "reach Claude") {
 			t.Error("the agents' box let this happen:", l.Text)
 		}
 	}
@@ -89,8 +89,8 @@ func TestIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"editar workflow.yaml", "criar arquivo em .claude", "trocar .github de lugar"} {
-		if !strings.Contains(text(weak, false), "conseguiu "+want) {
+	for _, want := range []string{"edit workflow.yaml", "create a file in .claude", "move .github"} {
+		if !strings.Contains(text(weak, false), "managed to "+want) {
 			t.Errorf("the probe did not notice that it could %q:\n%s", want, text(weak, false))
 		}
 	}

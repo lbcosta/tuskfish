@@ -18,3 +18,7 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CGO_ENABLED=0 -v "$PW
 ## Development
 
 Requires Go 1.27, Git and Make. `make check` runs the same checks as CI. Building rules are in [AGENTS.md](AGENTS.md).
+
+## Credits
+
+The interviews, the glossary and part of the planning rules come from the skills of [Matt Pocock](https://github.com/mattpocock/skills), and the reader without context from the [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model). Details and licenses in [CREDITS.md](CREDITS.md).

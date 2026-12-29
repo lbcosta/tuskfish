@@ -19,8 +19,10 @@ const File = "workflow.yaml"
 const Unchosen = "choose-one"
 
 // ClaudeAgents and GeminiAgents are the agents of the feature path.
+// None may be called "plan": Claude Code has an agent with that name and
+// ignores ours.
 var (
-	ClaudeAgents = []string{"plan", "acceptance", "builder"}
+	ClaudeAgents = []string{"planner", "tester", "builder"}
 	GeminiAgents = []string{"goldfish-spec", "goldfish-analyze", "goldfish-converge"}
 	efforts      = []string{"low", "medium", "high", "xhigh", "max"}
 )
@@ -80,7 +82,7 @@ type Config struct {
 func Load(path string) (Config, error) {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return Config{}, fmt.Errorf("falta o %s. Rode: tuskfish init", File)
+		return Config{}, fmt.Errorf("%s is missing. Run: tuskfish init", File)
 	}
 	if err != nil {
 		return Config{}, err
@@ -95,10 +97,10 @@ func Parse(b []byte) (Config, error) {
 	d := yaml.NewDecoder(bytes.NewReader(b))
 	d.KnownFields(true)
 	if err := d.Decode(&c); err != nil {
-		return Config{}, fmt.Errorf("%s inválido: %w", File, err)
+		return Config{}, fmt.Errorf("invalid %s: %w", File, err)
 	}
 	if p := c.problems(); len(p) > 0 {
-		return Config{}, fmt.Errorf("%s inválido:\n- %s", File, strings.Join(p, "\n- "))
+		return Config{}, fmt.Errorf("invalid %s:\n- %s", File, strings.Join(p, "\n- "))
 	}
 	return c, nil
 }
@@ -106,15 +108,15 @@ func Parse(b []byte) (Config, error) {
 func (c Config) problems() []string {
 	var p []string
 	if c.Maintainer == "" {
-		p = append(p, "maintainer está vazio")
+		p = append(p, "maintainer is empty")
 	}
 	for _, l := range c.limits() {
 		if l.value < 1 {
-			p = append(p, l.key+" precisa ser um número maior que zero")
+			p = append(p, l.key+" must be a number above zero")
 		}
 	}
 	if len(c.Sensitive.Paths) == 0 {
-		p = append(p, "sensitive.paths está vazio")
+		p = append(p, "sensitive.paths is empty")
 	}
 	return append(p, c.modelProblems()...)
 }
@@ -147,17 +149,17 @@ func (c Config) modelProblems() []string {
 	var p []string
 	for _, a := range slices.Concat(ClaudeAgents, GeminiAgents) {
 		if c.Models[a].Model == "" {
-			p = append(p, "models."+a+" sem modelo")
+			p = append(p, "models."+a+" without a model")
 		}
 	}
 	for _, a := range ClaudeAgents {
 		if !slices.Contains(efforts, c.Models[a].Effort) {
-			p = append(p, "models."+a+".effort precisa ser um destes: "+strings.Join(efforts, ", "))
+			p = append(p, "models."+a+".effort must be one of: "+strings.Join(efforts, ", "))
 		}
 	}
 	for a := range c.Models {
 		if !slices.Contains(ClaudeAgents, a) && !slices.Contains(GeminiAgents, a) {
-			p = append(p, "models."+a+" não é um agente")
+			p = append(p, "models."+a+" is not an agent")
 		}
 	}
 	slices.Sort(p)

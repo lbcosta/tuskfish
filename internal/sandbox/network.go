@@ -2,10 +2,21 @@ package sandbox
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/lbcosta/tuskfish/internal/sites"
 )
+
+// Collector is the meter's container on the agents' network.
+const Collector = "tuskfish-collector"
 
 const (
 	network = "tuskfish-agents"
@@ -39,7 +50,54 @@ func (d Docker) EnsureNetwork(ctx context.Context) error {
 	if _, err := d.output(ctx, "network", "connect", network, proxy); err != nil {
 		return err
 	}
-	return d.waitProxy(ctx)
+	return d.waitProxy(ctx, proxy)
+}
+
+// openSites starts a filter that also lets the given hosts through. It lives
+// only as long as one container, so no other agent gains the same reach.
+func (d Docker) openSites(ctx context.Context, hosts []string, limit time.Duration) (name string, remove func(), err error) {
+	for _, h := range hosts {
+		if !sites.Valid(h) {
+			return "", nil, fmt.Errorf("%q is not the exact name of a site", h)
+		}
+	}
+	image, err := d.Image(ctx, squid)
+	if err != nil {
+		return "", nil, err
+	}
+	dir, err := os.MkdirTemp("", "tuskfish-sites-")
+	if err != nil {
+		return "", nil, err
+	}
+	name = proxy + "-" + strings.ToLower(rand.Text()[:12])
+	remove = func() {
+		_ = exec.Command("docker", "rm", "--force", name).Run()
+		_ = os.RemoveAll(dir)
+	}
+	if err := d.startSites(ctx, name, image, filepath.Join(dir, "sites.txt"), hosts, limit); err != nil {
+		remove()
+		return "", nil, err
+	}
+	return name, remove, nil
+}
+
+func (d Docker) startSites(ctx context.Context, name, image, file string, hosts []string, limit time.Duration) error {
+	if err := os.WriteFile(file, []byte(strings.Join(hosts, "\n")+"\n"), 0o600); err != nil {
+		return err
+	}
+	if limit == 0 {
+		limit = time.Hour
+	}
+	// The time limit closes the filter even if tuskfish is killed before it can.
+	if _, err := d.output(ctx, "run", "--detach", "--rm", "--name", name, "--security-opt", "no-new-privileges",
+		"--mount", "type=bind,source="+file+",target=/etc/squid/sites.txt,readonly", "--entrypoint", "timeout", image,
+		strconv.Itoa(int((limit + time.Minute).Seconds())), "entrypoint.sh", "-f", "/etc/squid/squid.conf", "-NYC"); err != nil {
+		return err
+	}
+	if _, err := d.output(ctx, "network", "connect", network, name); err != nil {
+		return err
+	}
+	return d.waitProxy(ctx, name)
 }
 
 func (d Docker) ensureBridge(ctx context.Context) error {
@@ -50,14 +108,14 @@ func (d Docker) ensureBridge(ctx context.Context) error {
 	}
 	key, value, _ := strings.Cut(isolated, "=")
 	if !strings.HasPrefix(got, "true ") || !strings.Contains(got, `"`+key+`":"`+value+`"`) {
-		return errors.New("a rede " + network + " existe, mas não está isolada. Apague com: docker network rm " + network)
+		return errors.New("the network " + network + " exists, but it is not isolated. Delete it with: docker network rm " + network)
 	}
 	return nil
 }
 
-func (d Docker) waitProxy(ctx context.Context) error {
+func (d Docker) waitProxy(ctx context.Context, name string) error {
 	for range 40 {
-		if _, err := d.output(ctx, "exec", proxy, "bash", "-c", "</dev/tcp/127.0.0.1/3128"); err == nil {
+		if _, err := d.output(ctx, "exec", name, "bash", "-c", "</dev/tcp/127.0.0.1/3128"); err == nil {
 			return nil
 		}
 		select {
@@ -66,5 +124,11 @@ func (d Docker) waitProxy(ctx context.Context) error {
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
-	return errors.New("o filtro de rede não respondeu. Veja: docker logs " + proxy)
+	return errors.New("the network filter did not answer. See: docker logs " + name)
+}
+
+// Running tells whether a container is up.
+func (d Docker) Running(ctx context.Context, name string) bool {
+	up, err := d.output(ctx, "inspect", "--format", "{{.State.Running}}", name)
+	return err == nil && up == "true"
 }

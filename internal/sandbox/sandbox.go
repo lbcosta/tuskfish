@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/lbcosta/tuskfish/internal/sites"
 )
 
 // Work is where the project sits inside every container.
@@ -31,7 +33,7 @@ const (
 )
 
 // ErrTimeout means the container was stopped at its time limit.
-var ErrTimeout = errors.New("a sessão passou do tempo máximo")
+var ErrTimeout = errors.New("the session went over the time limit")
 
 // Mount shows a host path inside the container.
 type Mount struct {
@@ -52,12 +54,15 @@ type Box struct {
 	Stderr   io.Writer
 	Terminal bool
 	Timeout  time.Duration // zero means no limit
+	Sites    []string      // hosts that only this run may reach, besides the ones of Agents
+	proxy    string        // filter of its own, when it has Sites
 }
 
 // Protected are the files that decide how agents work and how their work is
 // judged. No agent may change them.
 var Protected = []string{
 	".claude", ".agents", ".github", "workflow.yaml", ".golangci.yml", ".semgrep.yml", ".gitleaks.toml",
+	"GLOSSARY.md", sites.File,
 }
 
 // Workspace mounts dir as the project, with the given paths read-only. A path
@@ -80,6 +85,14 @@ type Docker struct{ Log io.Writer }
 // Run starts the container and waits for it. A command that ends with an error
 // code returns *exec.ExitError.
 func (d Docker) Run(ctx context.Context, b Box) error {
+	if len(b.Sites) > 0 {
+		name, remove, err := d.openSites(ctx, b.Sites, b.Timeout)
+		if err != nil {
+			return err
+		}
+		defer remove()
+		b.proxy = name
+	}
 	if b.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, b.Timeout)
@@ -125,6 +138,9 @@ func (b Box) args(name string) []string {
 		a = append(a, "--tty")
 	}
 	a = append(a, b.Net.args()...)
+	if b.proxy != "" {
+		a = append(a, through(b.proxy)...) // the last value of a variable wins
+	}
 	for _, m := range b.Mounts {
 		v := "type=bind,source=" + m.Host + ",target=" + m.Path
 		if m.ReadOnly {
@@ -145,7 +161,11 @@ func (n Net) args() []string {
 	if n == Offline {
 		return []string{"--network", "none"}
 	}
-	a := []string{"--network", network}
+	return append([]string{"--network", network}, through(proxy)...)
+}
+
+func through(proxy string) []string {
+	var a []string
 	for _, k := range []string{"HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"} {
 		a = append(a, "--env", k+"=http://"+proxy+":3128")
 	}

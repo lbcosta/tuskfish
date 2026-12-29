@@ -15,7 +15,7 @@ func TestWriteGivesRealNamesAndNeverReplaces(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "AGENTS.md"), mine, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	created, kept, err := Write(root, Values{Maintainer: "someone"})
+	created, kept, err := Write(root, Project, Values{Maintainer: "someone"})
 	if err != nil {
 		t.Fatal(err)
 	}

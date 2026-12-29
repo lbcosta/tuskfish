@@ -26,7 +26,7 @@ func (s Store) claude() string { return filepath.Join(s.Dir, "claude-token") }
 func (s Store) SaveClaude(token string) error {
 	token = strings.Join(strings.Fields(token), "")
 	if !claudeToken.MatchString(token) {
-		return errors.New("isso não parece a chave do claude setup-token. Ela começa com sk-ant-oat")
+		return errors.New("this does not look like the token of claude setup-token. It starts with sk-ant-oat")
 	}
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return err
@@ -38,10 +38,10 @@ func (s Store) SaveClaude(token string) error {
 func (s Store) Claude() (string, error) {
 	info, err := os.Stat(s.claude())
 	if err != nil {
-		return "", errors.New("falta o login do Claude. Rode: tuskfish login claude")
+		return "", errors.New("the Claude login is missing. Run: tuskfish login claude")
 	}
 	if time.Since(info.ModTime()) > lifetime {
-		return "", errors.New("o login do Claude venceu. Rode: tuskfish login claude")
+		return "", errors.New("the Claude login has expired. Run: tuskfish login claude")
 	}
 	b, err := os.ReadFile(s.claude())
 	return string(b), err
@@ -67,7 +67,7 @@ func (s Store) GeminiHome() (string, error) {
 func (s Store) Gemini() (string, error) {
 	dir := filepath.Join(s.Dir, "gemini-home", ".gemini")
 	if e, err := os.ReadDir(dir); err != nil || len(e) == 0 {
-		return "", errors.New("falta o login do Gemini. Rode: tuskfish login gemini")
+		return "", errors.New("the Gemini login is missing. Run: tuskfish login gemini")
 	}
 	return dir, nil
 }

@@ -51,7 +51,7 @@ What a reviewer finds has one of three levels:
 | Level | Meaning | What happens |
 | --- | --- | --- |
 | Gap | Someone could not build or test a criterion without asking | The work stops |
-| Recommended | It would change what is built or tested, and the fix is small | You decide. `tuskfish chat 001` takes it to the interview |
+| Recommended | It would change what is built or tested, and the fix is small, or it breaks a rule of the constitution or of `AGENTS.md` | You decide. `tuskfish chat 001` takes it to the interview |
 | Optional | Wording, organization, or a case too rare to matter | Nothing. You can leave it |
 
 The definition that the reviewers receive is in `templates/prompts/notes.md`.

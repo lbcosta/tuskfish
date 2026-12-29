@@ -47,11 +47,11 @@ func (f *Flow) analyze(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return f.analyzed(ctx, got)
+	return f.analyzed(ctx, dir, got)
 }
 
-func (f *Flow) analyzed(ctx context.Context, got analysis) error {
-	r := sorted(got.Notes)
+func (f *Flow) analyzed(ctx context.Context, dir string, got analysis) error {
+	r := sorted(dir, got.Notes)
 	r.Hash = f.Feature.Red
 	byPlace := map[string][]string{}
 	for _, b := range got.Blockers {

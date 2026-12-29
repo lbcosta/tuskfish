@@ -51,7 +51,7 @@ func (f *Flow) converge(ctx context.Context, in *inspection) (*failure, error) {
 	if err != nil {
 		return nil, err
 	}
-	in.notes = sorted(got.Notes).Notes()
+	in.notes = sorted(dir, got.Notes).Notes()
 	for _, u := range got.Unasked {
 		in.notes = append(in.notes, u.note(dir, f.Feature.Spec()))
 	}

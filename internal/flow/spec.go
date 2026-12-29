@@ -132,7 +132,7 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 	if err != nil {
 		return err
 	}
-	r := sorted(got.Notes)
+	r := sorted(dir, got.Notes)
 	r.Hash, r.Understanding = hash, strings.TrimSpace(got.Understanding)
 	for _, b := range got.Blockers {
 		if slices.Contains(settled, b.Settled) {

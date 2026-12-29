@@ -128,7 +128,7 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 	settled, known := f.settled(dir)
 	f.say("The Spec Reviewer is reading the spec, without having seen the interview...")
 	request := "Review the spec in " + f.Feature.Spec() + ".\n\n" + prompt("blocking.md") + "\n\n" + prompt("constraints.md") + "\n\n" + prompt("notes.md") + known
-	got, _, err := agent.Ask[specGaps](ctx, f.Agents, f.session("goldfish-spec", "goldfish-spec", dir, request))
+	got, _, err := agent.Ask[specGaps](ctx, f.Agents, f.session("spec-reviewer", "spec-reviewer", dir, request))
 	if err != nil {
 		return err
 	}
@@ -213,6 +213,9 @@ func bullets(lines []string) string {
 // Approve records the maintainer's approval of whatever waits for it: the
 // spec first, then the plan.
 func (f *Flow) Approve(ctx context.Context) error {
+	if err := f.adopt(ctx); err != nil {
+		return err
+	}
 	s, hash, err := f.spec()
 	if err != nil {
 		return err

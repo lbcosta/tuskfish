@@ -23,7 +23,7 @@ const Unchosen = "choose-one"
 // ignores ours.
 var (
 	ClaudeAgents = []string{"planner", "tester", "builder"}
-	GeminiAgents = []string{"goldfish-spec", "goldfish-analyze", "goldfish-converge", "goldfish-standards"}
+	GeminiAgents = []string{"spec-reviewer", "plan-reviewer", "code-reviewer", "standards-reviewer"}
 	efforts      = []string{"low", "medium", "high", "xhigh", "max"}
 )
 
@@ -33,10 +33,10 @@ var titles = map[string]string{
 	"planner":            "Planner",
 	"tester":             "Tester",
 	"builder":            "Builder",
-	"goldfish-spec":      "Spec Reviewer",
-	"goldfish-analyze":   "Plan Reviewer",
-	"goldfish-converge":  "Code Reviewer",
-	"goldfish-standards": "Standards Reviewer",
+	"spec-reviewer":      "Spec Reviewer",
+	"plan-reviewer":      "Plan Reviewer",
+	"code-reviewer":      "Code Reviewer",
+	"standards-reviewer": "Standards Reviewer",
 }
 
 // Title is how the screens call an agent.
@@ -107,7 +107,11 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	return Parse(b)
+	c, err := Parse(b)
+	if err != nil && outdated(b) {
+		return Config{}, ErrOld
+	}
+	return c, err
 }
 
 // Parse decodes the file. An unknown key is an error: a misspelled limit would

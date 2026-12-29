@@ -1,5 +1,5 @@
 ---
-name: goldfish-converge
+name: code-reviewer
 description: Says whether the finished code does what the spec asks.
 commandExecutionPolicy: "off"
 excludeDefaultComponents: true

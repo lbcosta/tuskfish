@@ -25,8 +25,8 @@ func TestModelsOfTheAccount(t *testing.T) {
 		t.Error(err)
 	}
 	for _, bad := range []string{config.Unchosen, "gemini-4-neon", "claude-opus-5-5-low"} {
-		c.Models["goldfish-spec"] = config.Model{Model: bad}
-		if err := Chosen(c, got); err == nil || !strings.Contains(err.Error(), "of: goldfish-spec\n") || !strings.Contains(err.Error(), "- gemini-4-neon-high") {
+		c.Models["spec-reviewer"] = config.Model{Model: bad}
+		if err := Chosen(c, got); err == nil || !strings.Contains(err.Error(), "of: spec-reviewer\n") || !strings.Contains(err.Error(), "- gemini-4-neon-high") {
 			t.Errorf("%s: %v", bad, err)
 		}
 	}

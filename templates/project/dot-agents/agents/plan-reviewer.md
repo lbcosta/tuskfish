@@ -1,5 +1,5 @@
 ---
-name: goldfish-analyze
+name: plan-reviewer
 description: Says whether the spec, the plan, the tasks and the tests agree, before any code is written.
 commandExecutionPolicy: "off"
 excludeDefaultComponents: true

@@ -83,7 +83,7 @@ func (c *CLI) chat(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	i, err := c.interview(ctx, f.Tree, f.Meter)
+	i, err := c.interview(ctx, repo.Dir, f.Tree, f.ID, f.Meter)
 	if err != nil {
 		return err
 	}
@@ -120,8 +120,8 @@ func (c *CLI) pick(ctx context.Context, store feature.Store, id, meter string) (
 	return f, f.Save()
 }
 
-func (c *CLI) interview(ctx context.Context, dir, meter string) (flow.Interview, error) {
-	cfg, err := config.Load(filepath.Join(dir, config.File))
+func (c *CLI) interview(ctx context.Context, main, dir, id, meter string) (flow.Interview, error) {
+	cfg, err := settings(main, dir, id)
 	if err != nil {
 		return flow.Interview{}, err
 	}
@@ -145,7 +145,7 @@ func (c *CLI) collecting(ctx context.Context, meter string) error {
 }
 
 func (c *CLI) constitution(ctx context.Context, repo gitx.Repo, d flow.Draft) error {
-	i, err := c.interview(ctx, repo.Dir, "")
+	i, err := c.interview(ctx, repo.Dir, repo.Dir, "", "")
 	if err != nil {
 		return err
 	}
@@ -218,6 +218,20 @@ func (c *CLI) keep(dir string, texts map[string]string) error {
 	return nil
 }
 
+// settings reads the workflow.yaml of dir, the folder where the work happens.
+// A feature that started before an upgrade of the project still has the old
+// file, and needs main rather than the upgrade.
+func settings(main, dir, id string) (config.Config, error) {
+	cfg, err := config.Load(filepath.Join(dir, config.File))
+	if !errors.Is(err, config.ErrOld) || dir == main {
+		return cfg, err
+	}
+	if _, broken := config.Load(filepath.Join(main, config.File)); broken != nil {
+		return cfg, err
+	}
+	return cfg, fmt.Errorf("feature %s started before the upgrade of the project. Bring main into it:\n  git -C %s fetch origin main\n  git -C %s merge origin/main\nThen run the same command again", id, dir, dir)
+}
+
 // withFlow opens a feature for work and closes it afterwards.
 func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error) error {
 	repo, store, err := c.project(ctx)
@@ -233,7 +247,7 @@ func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error
 	if err != nil {
 		return err
 	}
-	cfg, err := config.Load(filepath.Join(f.Tree, config.File))
+	cfg, err := settings(repo.Dir, f.Tree, f.ID)
 	if err != nil {
 		return err
 	}

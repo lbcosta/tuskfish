@@ -28,7 +28,7 @@ func TestParseRefuses(t *testing.T) {
 		"unknown effort":  {"effort: medium", "effort: huge", "models.builder.effort"},
 		"unknown agent":   {"  builder: {", "  biulder: {", "models.biulder"},
 		"no maintainer":   {"maintainer: someone", "maintainer: ''", "maintainer"},
-		"no model chosen": {"  goldfish-spec: { model: choose-one }\n", "", "models.goldfish-spec"},
+		"no model chosen": {"  spec-reviewer: { model: choose-one }\n", "", "models.spec-reviewer"},
 	} {
 		text := strings.Replace(good, c.old, c.new, 1)
 		if text == good {

@@ -21,6 +21,7 @@ import (
 const usageText = `tuskfish: takes a feature from the request to the pull request.
 
   tuskfish init            creates the files of tuskfish in the project
+  tuskfish upgrade         brings the files of tuskfish in this project up to date
   tuskfish login claude    logs in with your Claude subscription
   tuskfish login gemini    logs in with your Gemini account
   tuskfish login github    stores the GitHub token of the agents' account
@@ -52,7 +53,7 @@ type CLI struct {
 type command func(*CLI, context.Context, []string) error
 
 var commands = map[string]command{
-	"init": (*CLI).init, "login": (*CLI).login, "doctor": (*CLI).doctor,
+	"init": (*CLI).init, "upgrade": (*CLI).upgrade, "login": (*CLI).login, "doctor": (*CLI).doctor,
 	"chat": (*CLI).chat, "check": (*CLI).check, "approve": (*CLI).approve, "run": (*CLI).run,
 	"status": (*CLI).status, "ci": (*CLI).ci,
 }

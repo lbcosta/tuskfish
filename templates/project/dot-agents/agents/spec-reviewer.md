@@ -1,5 +1,5 @@
 ---
-name: goldfish-spec
+name: spec-reviewer
 description: Says whether a spec can be implemented without asking anything.
 commandExecutionPolicy: "off"
 excludeDefaultComponents: true

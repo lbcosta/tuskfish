@@ -35,6 +35,9 @@ func (c CI) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// main may still have the file of an older tuskfish, in the pull request
+	// that upgrades the project.
+	text, _ = config.Upgrade(text)
 	cfg, err := config.Parse([]byte(text))
 	if err != nil {
 		return err

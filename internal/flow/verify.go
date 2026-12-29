@@ -35,8 +35,8 @@ func (f *Flow) update(ctx context.Context) error {
 	return f.Feature.Save()
 }
 
-// adopt accepts one kind of commit that tuskfish did not make: the merge of
-// main that it asked the maintainer to do. Verify judges the result.
+// adopt accepts what tuskfish did not do and asked the maintainer to: bringing
+// main into the branch. Verify judges the result.
 func (f *Flow) adopt(ctx context.Context) error {
 	repo := f.Feature.Repo()
 	parents, err := repo.Git(ctx, "rev-list", "--parents", "--max-count=1", "HEAD")
@@ -44,14 +44,29 @@ func (f *Flow) adopt(ctx context.Context) error {
 		return err
 	}
 	p := strings.Fields(parents)
-	if p[0] == f.Feature.Head || len(p) != 3 || p[1] != f.Feature.Head {
-		return nil
+	var base string
+	switch {
+	case p[0] == f.Feature.Head:
+	case len(p) == 3 && p[1] == f.Feature.Head && f.inMain(ctx, p[2]):
+		base = p[2]
+	// A branch without a commit of its own only moves forward in a merge.
+	case f.Feature.Head == f.Feature.Base && f.inMain(ctx, p[0]) && f.isAncestor(ctx, f.Feature.Head, p[0]):
+		base = p[0]
 	}
-	if _, err := repo.Git(ctx, "merge-base", "--is-ancestor", p[2], "refs/remotes/origin/main"); err != nil {
-		return nil // not main: intact will refuse it
+	if base == "" {
+		return nil // nothing new, or not main: intact will refuse it
 	}
-	f.Feature.Base, f.Feature.Head = p[2], p[0]
+	f.Feature.Base, f.Feature.Head = base, p[0]
 	return f.Feature.Save()
+}
+
+func (f *Flow) inMain(ctx context.Context, commit string) bool {
+	return f.isAncestor(ctx, commit, "refs/remotes/origin/main")
+}
+
+func (f *Flow) isAncestor(ctx context.Context, commit, of string) bool {
+	_, err := f.Feature.Repo().Git(ctx, "merge-base", "--is-ancestor", commit, of)
+	return err == nil
 }
 
 // failure is what sends the work back to the Builder.

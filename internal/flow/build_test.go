@@ -48,7 +48,7 @@ func TestWhatWritersSee(t *testing.T) {
 		}
 	}
 	builder := b.cast["builder"]
-	b.cast["goldfish-analyze"] = func(dir, _ string) any {
+	b.cast["plan-reviewer"] = func(dir, _ string) any {
 		see(dir, map[string]bool{b.Feature.Folder() + "/red/T-01.log": true, testsFile: true, b.Feature.Folder() + "/tasks.md": true, ".claude/settings.json": false})
 		return analysis{[]analysisGap{}, []note{}}
 	}
@@ -128,7 +128,7 @@ func TestAnalysisSendsTheWorkBack(t *testing.T) {
 			return act(dir, request)
 		}
 	}
-	b.cast["goldfish-analyze"] = func(string, string) any {
+	b.cast["plan-reviewer"] = func(string, string) any {
 		calls["reader"]++
 		return map[int]analysis{1: gap("plan"), 2: gap("tests"), 3: {[]analysisGap{}, []note{}}}[calls["reader"]]
 	}
@@ -143,7 +143,7 @@ func TestAnalysisSendsTheWorkBack(t *testing.T) {
 
 func TestMaintainerOverrulesTheReader(t *testing.T) {
 	b := approved(t)
-	b.cast["goldfish-analyze"] = func(string, string) any { return gap("spec") }
+	b.cast["plan-reviewer"] = func(string, string) any { return gap("spec") }
 	b.wantStop(b.Run(t.Context()), "proves nothing", "approve")
 	b.answers("yes")
 	must(t, b.Approve(t.Context()))
@@ -301,7 +301,7 @@ func TestAgainIsNotShown(t *testing.T) {
 func TestWhoWritesOrJudgesTestsHasTheSameRules(t *testing.T) {
 	b := approved(t)
 	got := map[string]bool{}
-	for _, who := range []string{"tester", "builder", "goldfish-analyze"} {
+	for _, who := range []string{"tester", "builder", "plan-reviewer"} {
 		play := b.cast[who]
 		b.cast[who] = func(dir, request string) any {
 			got[who] = strings.Contains(request, prompt("tests.md"))
@@ -309,7 +309,7 @@ func TestWhoWritesOrJudgesTestsHasTheSameRules(t *testing.T) {
 		}
 	}
 	must(t, b.Run(t.Context()))
-	if fmt.Sprint(got) != "map[builder:true goldfish-analyze:true tester:true]" {
+	if fmt.Sprint(got) != "map[builder:true plan-reviewer:true tester:true]" {
 		t.Error(got)
 	}
 }

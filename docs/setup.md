@@ -19,6 +19,8 @@ The agents' account must not be yours: GitHub does not let anyone approve their 
 3. In GitHub, protect `main`: require a pull request with one approval, and require the checks `tuskfish` (the CI) and `tuskfish/verify` (the seal that only a finished Verify gives).
 4. `tuskfish doctor` says what is still missing, with the page to open and what to choose there.
 
+When tuskfish changes, run `tuskfish upgrade` in the project. It changes only the files that belong to tuskfish, and commits nothing.
+
 ## A feature
 
 | Command | What it does |
@@ -39,10 +41,10 @@ The screens call each agent by its role. The model behind it is in `workflow.yam
 | Planner | `planner` | Writes the plan |
 | Tester | `tester` | Writes the acceptance tests, before the code |
 | Builder | `builder` | Writes the code |
-| Spec Reviewer | `goldfish-spec` | Reads the spec without having seen the interview |
-| Plan Reviewer | `goldfish-analyze` | Checks whether the spec, the plan, the tasks and the tests agree |
-| Code Reviewer | `goldfish-converge` | Compares the code with the spec |
-| Standards Reviewer | `goldfish-standards` | Reads the change against the project's rules |
+| Spec Reviewer | `spec-reviewer` | Reads the spec without having seen the interview |
+| Plan Reviewer | `plan-reviewer` | Checks whether the spec, the plan, the tasks and the tests agree |
+| Code Reviewer | `code-reviewer` | Compares the code with the spec |
+| Standards Reviewer | `standards-reviewer` | Reads the change against the project's rules |
 
 Claude and Gemini appear only where you deal with the accounts: `login` and `doctor`.
 

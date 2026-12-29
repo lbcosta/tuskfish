@@ -11,7 +11,7 @@ func TestMisplaced(t *testing.T) {
 	refused := []string{
 		"templates/AGENTS.md", "templates/agents.md", "CLAUDE.md", "docs/CLAUDE.local.md", "GEMINI.md",
 		"templates/skills/spec/SKILL.md", "templates/.claude/settings.json", ".claude/agents/plan.md",
-		".agents/agents/goldfish-spec.md", "templates/plugin/.claude-plugin/plugin.json", ".mcp.json",
+		".agents/agents/spec-reviewer.md", "templates/plugin/.claude-plugin/plugin.json", ".mcp.json",
 		"templates/hooks/hooks.json", ".claude",
 	}
 	accepted := []string{

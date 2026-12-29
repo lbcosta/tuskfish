@@ -152,14 +152,14 @@ func newBench(t *testing.T) *bench {
 	b := &bench{origin: origin, t: t, out: &bytes.Buffer{}, cast: actors{}, store: store}
 	b.Flow = &Flow{Feature: f, Config: cfg, Out: b.out, Checks: checks.Checker{Containers: b.cast, Modules: filepath.Join(top, "modules")}, Agents: &agent.Runner{Containers: b.cast, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record}}
 	b.writeSpec(goodSpec)
-	b.cast["goldfish-spec"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Notes: []note{}} }
+	b.cast["spec-reviewer"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Notes: []note{}} }
 	b.cast["planner"] = func(string, string) any { return goodPlan() }
 	b.cast["tester"] = func(dir, _ string) any { b.write(dir, testsFile, goodTests); return testsAnswer{} }
-	b.cast["goldfish-analyze"] = func(string, string) any { return analysis{[]analysisGap{}, []note{}} }
+	b.cast["plan-reviewer"] = func(string, string) any { return analysis{[]analysisGap{}, []note{}} }
 	b.cast["golangci-lint"] = func(string, string) any { return `{"Issues":[]}` }
 	b.cast["semgrep"] = func(string, string) any { return `{"results":[]}` }
-	b.cast["goldfish-converge"] = func(string, string) any { return divergence{[]codeGap{}, []unasked{}, []note{}} }
-	b.cast["goldfish-standards"] = func(string, string) any { return standards{[]point{}} }
+	b.cast["code-reviewer"] = func(string, string) any { return divergence{[]codeGap{}, []unasked{}, []note{}} }
+	b.cast["standards-reviewer"] = func(string, string) any { return standards{[]point{}} }
 	b.hub(filepath.Join(top, "hub"))
 	b.cast["builder"] = func(dir, _ string) any {
 		b.write(dir, "app.go", goodCode)
@@ -254,7 +254,7 @@ func goodPlan() plan.Plan {
 
 func TestSpecIsCheckedBeforeAnyAgent(t *testing.T) {
 	b := newBench(t)
-	b.cast["goldfish-spec"] = func(string, string) any { t.Error("called for a spec the script refused"); return nil }
+	b.cast["spec-reviewer"] = func(string, string) any { t.Error("called for a spec the script refused"); return nil }
 	b.writeSpec(strings.Replace(goodSpec, "Goal:", "Aim:", 1))
 	b.wantStop(b.Check(t.Context(), false), "Goal", "chat")
 	b.wantStop(b.Approve(t.Context()), "has not passed", "check")
@@ -262,7 +262,7 @@ func TestSpecIsCheckedBeforeAnyAgent(t *testing.T) {
 
 func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
 	b := newBench(t)
-	b.cast["goldfish-spec"] = func(dir, request string) any {
+	b.cast["spec-reviewer"] = func(dir, request string) any {
 		if !strings.Contains(request, "a constraint about what the application does that no acceptance criterion exercises") {
 			t.Error("a promise that no test would check must be a blocker")
 		}
@@ -280,7 +280,7 @@ func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
 	}
 	b.writeSpec(goodSpec + "\nchanged\n")
 	must(t, b.Check(t.Context(), false)) // second and last round: now it is the maintainer's call
-	b.cast["goldfish-spec"] = nil
+	b.cast["spec-reviewer"] = nil
 	b.writeSpec(goodSpec + "\nchanged again\n")
 	must(t, b.Check(t.Context(), false))
 	b.answers("no")
@@ -292,7 +292,7 @@ func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
 
 func TestDrawnFeatureSkipsTheReader(t *testing.T) {
 	b := newBench(t)
-	b.cast["goldfish-spec"] = nil
+	b.cast["spec-reviewer"] = nil
 	must(t, b.Check(t.Context(), true))
 	b.answers("yes")
 	must(t, b.Approve(t.Context()))

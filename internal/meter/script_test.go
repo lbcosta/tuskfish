@@ -206,7 +206,7 @@ func TestAnswers(t *testing.T) {
 {"type":"user","message":{"content":[{"type":"tool_result"}]},"toolUseResult":"Error: refused, the user said:\nprefiro menor"}
 {"type":"user","message":{"content":[{"type":"tool_result"}]},"toolUseResult":{"stdout":"output"}}
 `), 0o600)
-	must(t, s.keepRecords("01", Simple, ""))
+	must(t, s.keepRecords(t.Context(), "01", Simple, ""))
 	got, err := s.answers("01", Simple)
 	want := "- Um cronômetro\n- Asked \"Pausa longa?\", the answer was: yes\n- prefiro menor\n"
 	if err != nil || got != want {

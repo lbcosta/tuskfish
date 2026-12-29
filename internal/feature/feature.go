@@ -68,6 +68,8 @@ type State struct {
 	Head   string `json:"head"`            // last commit made by tuskfish
 	Meter  string `json:"meter,omitempty"` // number of the request in the meter
 
+	ChatUSD float64 `json:"chat_usd,omitempty"` // cost of the interview already recorded
+
 	SpecRounds   int       `json:"spec_rounds"`
 	SpecReview   *Review   `json:"spec_review,omitempty"`
 	ApprovedSpec string    `json:"approved_spec,omitempty"` // hash
@@ -172,6 +174,20 @@ func (f *Feature) Ledger() ledger.Ledger {
 func (f *Feature) Record(kind string, data any) error {
 	_, err := f.Ledger().Append(kind, f.ID, "tuskfish", data)
 	return err
+}
+
+// Reload reads the state again, to keep what another command saved meanwhile.
+func (f *Feature) Reload() error {
+	b, err := os.ReadFile(filepath.Join(f.Dir, "state.json"))
+	if err != nil {
+		return err
+	}
+	var s State
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("state of feature %s: %w", f.ID, err)
+	}
+	f.State = s
+	return nil
 }
 
 // Save writes the state. The rename makes a crash leave the old state, never half of the new.

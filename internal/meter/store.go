@@ -4,6 +4,7 @@
 package meter
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -18,6 +19,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lbcosta/tuskfish/internal/agent"
+	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/ledger"
 	"github.com/lbcosta/tuskfish/internal/telemetry"
 )
@@ -43,6 +46,10 @@ type Store struct {
 	Now func() time.Time
 	// Pick returns a uniform random number below n.
 	Pick func(n int) (int, error)
+	// Agents opens the meter's own sessions, and Join lets them reach a saved
+	// version. Without Agents, the quota stays blank.
+	Agents *agent.Runner
+	Join   func(ctx context.Context, container string) error
 }
 
 func pick(n int) (int, error) {
@@ -212,13 +219,16 @@ type Finish struct {
 	Commit    string   `json:"commit"`
 	Delivered bool     `json:"delivered"`
 	Reason    string   `json:"reason,omitempty"`
-	Missing   []string `json:"missing"` // what is missing to use it today; nil: "I don't know"
+	Broken    bool     `json:"broken,omitempty"` // the app does not open
+	Missing   []string `json:"missing"`          // what is missing to use it today; nil: "I don't know"
 	Usage     Usage    `json:"usage"`
+	Quota     *float64 `json:"quota,omitempty"` // weekly points in use at the end
 }
 
 type start struct {
-	Commit string `json:"commit"`
-	Second bool   `json:"second"`
+	Commit string   `json:"commit"`
+	Second bool     `json:"second"`
+	Quota  *float64 `json:"quota,omitempty"` // weekly points in use at the start
 }
 
 type reading struct {
@@ -234,6 +244,7 @@ type order struct {
 type Version struct {
 	Started     *time.Time
 	Second      bool
+	Quota       *float64
 	Finished    *time.Time
 	Finish      Finish
 	Corrections []Correction
@@ -246,15 +257,39 @@ type Feature struct {
 	Changes []Change
 	Reading *bool
 	Flows   map[string]*Version
+	Script  *scriptData
+	Exam    *examData
+	Dropped string // why the maintainer gave it up in both flows
 }
 
-func (f *Feature) counted() bool { return !f.Request.Small && f.Request.Phase != Pilot }
+type (
+	firstData struct {
+		Extra bool `json:"extra"`
+	}
+	acceptData struct {
+		Yes bool `json:"yes"`
+	}
+	dropData struct {
+		Why string `json:"why"`
+	}
+)
+
+func (f *Feature) counted() bool {
+	return !f.Request.Small && f.Request.Phase != Pilot && f.Dropped == ""
+}
 
 // State is the ledger replayed.
 type State struct {
 	Order    []string
 	Features map[string]*Feature
 	Drawn    map[string]order // by phase
+	Models   map[string]config.Model
+	Harder   bool
+	Limit    *limitData
+	First    *firstData
+	Accept   *acceptData
+	Totals   bool // the maintainer has seen the totals
+	Judged   map[string]map[string][]Judgment
 }
 
 func (st *State) version(r ledger.Record) *Version {
@@ -292,7 +327,7 @@ var replay = map[string]apply{
 	"start": into(func(st *State, r ledger.Record, v start) {
 		at := r.At
 		ver := st.version(r)
-		ver.Started, ver.Second = &at, v.Second
+		ver.Started, ver.Second, ver.Quota = &at, v.Second, v.Quota
 	}),
 	"correction": into(func(st *State, r ledger.Record, v Correction) {
 		ver := st.version(r)
@@ -304,6 +339,21 @@ var replay = map[string]apply{
 		ver.Finished, ver.Finish = &at, v
 	}),
 	"package": func(*State, ledger.Record) error { return nil },
+	"script":  into(func(st *State, r ledger.Record, v scriptData) { st.Features[r.Feature].Script = &v }),
+	"exam":    into(func(st *State, r ledger.Record, v examData) { st.Features[r.Feature].Exam = &v }),
+	"models":  into(func(st *State, _ ledger.Record, v map[string]config.Model) { st.Models = v }),
+	"harder":  func(st *State, _ ledger.Record) error { st.Harder = true; return nil },
+	"first":   into(func(st *State, _ ledger.Record, v firstData) { st.First = &v }),
+	"accept":  into(func(st *State, _ ledger.Record, v acceptData) { st.Accept = &v }),
+	"totals":  func(st *State, _ ledger.Record) error { st.Totals = true; return nil },
+	"drop":    into(func(st *State, r ledger.Record, v dropData) { st.Features[r.Feature].Dropped = v.Why }),
+	"judgment": into(func(st *State, r ledger.Record, v Judgment) {
+		if st.Judged[r.Feature] == nil {
+			st.Judged[r.Feature] = map[string][]Judgment{}
+		}
+		st.Judged[r.Feature][r.Flow] = append(st.Judged[r.Feature][r.Flow], v)
+	}),
+	"limit": into(func(st *State, _ ledger.Record, v limitData) { st.Limit = &v }),
 }
 
 // State replays the ledger.
@@ -312,7 +362,7 @@ func (s *Store) State() (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &State{Features: map[string]*Feature{}, Drawn: map[string]order{}}
+	st := &State{Features: map[string]*Feature{}, Drawn: map[string]order{}, Judged: map[string]map[string][]Judgment{}}
 	for _, r := range rs {
 		do := replay[r.Kind]
 		if do == nil {

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/lbcosta/tuskfish/internal/ask"
+	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/telemetry"
 )
 
@@ -22,13 +23,26 @@ const usageText = `meter: records errors and cost per feature, with and without 
   meter init                          creates the measurements folder and freezes the price table
   meter request [-phase F] [-small]   fills in the original request and gives it a number
   meter change 07                     records a new request linked to 07
+  meter script 07                     writes the hidden script, or updates it after a new request
   meter order tiebreak                draws the order of the 6 tiebreak features
   meter message 07                    shows the first message of the simple flow
   meter start 07 FLOW -repo DIR       opens a version of the feature
+  meter session 07 -repo DIR          opens the session of the simple flow, in the container
   meter correction 07 FLOW            records a fix you asked for with the PR open
   meter finish 07 FLOW -repo DIR      closes the version at the merge or when you give up
   meter status                        shows what is open, without comparing the flows
-  meter collect -listen :4318         receives the telemetry of Claude Code
+  meter collect -container            receives the telemetry of Claude Code
+  meter drop 07                       leaves out a feature that you no longer want
+
+  End of the pilot:
+  meter difficulty                    says only whether the script is hard enough
+  meter limit                         converts half of the weekly quota into dollars
+
+  After the tiebreak:
+  meter accept                        asks whether you accept the work that tuskfish gives you
+  meter run 07                        follows the script on both versions, without showing the result
+  meter verdict                       does the first count and, after you judge, gives the verdict
+  meter judge                         shows the results for you to judge, without the name of the flow
 
 FLOW is tuskfish or simple. The measurements folder comes from METER_DIR, or it is ~/.local/share/tuskfish-meter.
 `
@@ -48,6 +62,8 @@ var commands = map[string]command{
 	"init": (*CLI).init, "request": (*CLI).request, "change": (*CLI).change, "order": (*CLI).order,
 	"message": (*CLI).message, "start": (*CLI).start, "correction": (*CLI).correction,
 	"finish": (*CLI).finish, "status": (*CLI).status, "collect": (*CLI).collect,
+	"script": (*CLI).script, "run": (*CLI).exam, "difficulty": (*CLI).difficulty, "limit": (*CLI).limit, "session": (*CLI).session,
+	"drop": (*CLI).drop, "accept": (*CLI).accept, "judge": (*CLI).judge, "verdict": (*CLI).verdict,
 }
 
 // DefaultDir is where the measurements live unless METER_DIR says otherwise.
@@ -95,7 +111,7 @@ func (c *CLI) request(_ context.Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	s, err := Open(c.Dir)
+	s, err := c.open()
 	if err != nil {
 		return err
 	}
@@ -114,6 +130,9 @@ func (c *CLI) request(_ context.Context, args []string) error {
 		return err
 	}
 	c.say("Request %s stored. It does not change anymore.\n", id)
+	if !r.Small {
+		c.say("Now write the hidden script: meter script %s\n", id)
+	}
 	return nil
 }
 
@@ -122,7 +141,7 @@ func (c *CLI) change(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	s, err := Open(c.Dir)
+	s, err := c.open()
 	if err != nil {
 		return err
 	}
@@ -149,6 +168,9 @@ func (c *CLI) change(_ context.Context, args []string) error {
 		return err
 	}
 	c.say("New request %s stored. The second version will receive it at the same moment.\n", id)
+	if contradicts {
+		c.say("It changes the hidden script. Run: meter script %s\n", pos[0])
+	}
 	return nil
 }
 
@@ -157,7 +179,7 @@ func (c *CLI) order(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	s, err := Open(c.Dir)
+	s, err := c.open()
 	if err != nil {
 		return err
 	}
@@ -174,7 +196,7 @@ func (c *CLI) message(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	s, err := Open(c.Dir)
+	s, err := c.open()
 	if err != nil {
 		return err
 	}
@@ -234,16 +256,61 @@ func (c *CLI) setAside(s *Store, name string, cause error) error {
 	return cause
 }
 
+// begin opens a version whose script is ready, and reads the quota first.
+func (c *CLI) begin(ctx context.Context, s *Store, v versionArgs) (*Feature, error) {
+	st, err := s.State()
+	if err != nil {
+		return nil, err
+	}
+	f, err := st.feature(v.feature)
+	if err != nil {
+		return nil, err
+	}
+	if !c.SkipPackage {
+		if err := f.ready(); err != nil {
+			return nil, err
+		}
+	}
+	return s.Start(v.feature, v.flow, v.commit, c.quota(ctx, s))
+}
+
+// quota never stops the work: a reading that fails is only missing data.
+func (c *CLI) quota(ctx context.Context, s *Store) *float64 {
+	points, err := s.weekly(ctx)
+	if err != nil || points == nil && s.Agents != nil {
+		c.say("WARNING: the quota was not read and stays blank. %v\n", err)
+	}
+	return points
+}
+
+// keep copies the records of a version before they disappear.
+func (c *CLI) keep(s *Store, v versionArgs) error {
+	if c.SkipPackage {
+		return nil
+	}
+	from := ""
+	if v.flow == Tuskfish {
+		dirs, err := config.UserDirs()
+		if err != nil {
+			return err
+		}
+		if from, err = tuskfishFeature(dirs.State, v.feature); err != nil {
+			return err
+		}
+	}
+	return s.keepRecords(v.feature, v.flow, from)
+}
+
 func (c *CLI) start(ctx context.Context, args []string) error {
 	v, err := parseVersion("start", args)
 	if err != nil {
 		return err
 	}
-	s, err := Open(c.Dir)
+	s, err := c.open()
 	if err != nil {
 		return err
 	}
-	f, err := s.Start(v.feature, v.flow, v.commit)
+	f, err := c.begin(ctx, s, v)
 	if err != nil {
 		return err
 	}
@@ -252,6 +319,9 @@ func (c *CLI) start(ctx context.Context, args []string) error {
 		return err
 	}
 	c.say("Version %s of feature %s opened.\n", v.flow, v.feature)
+	if v.flow == Tuskfish && f.Reading != nil && !*f.Reading {
+		c.say("The draw turned off Gemini's reading of the spec for this feature. When you check it, use: tuskfish check -skip-review\n")
+	}
 	if f.Flows[other(v.flow)] != nil {
 		c.say("This is the second version: do not show the agent the code, the spec, the plan or the PR of the first one.\n")
 		for _, ch := range f.Changes {
@@ -266,7 +336,7 @@ func (c *CLI) correction(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	s, err := Open(c.Dir)
+	s, err := c.open()
 	if err != nil {
 		return err
 	}
@@ -317,16 +387,24 @@ func (c *CLI) askFinish(f *Finish) error {
 	return nil
 }
 
+func (c *CLI) closable(s *Store, v versionArgs) error {
+	f, _, err := s.open(v.feature, v.flow)
+	if err != nil || c.SkipPackage {
+		return err
+	}
+	return errors.Join(f.ready(), c.keep(s, v))
+}
+
 func (c *CLI) finish(ctx context.Context, args []string) error {
 	v, err := parseVersion("finish", args)
 	if err != nil {
 		return err
 	}
-	s, err := Open(c.Dir)
+	s, err := c.open()
 	if err != nil {
 		return err
 	}
-	if _, _, err := s.open(v.feature, v.flow); err != nil {
+	if err := c.closable(s, v); err != nil {
 		return err
 	}
 	fin := Finish{Commit: v.commit}
@@ -338,8 +416,9 @@ func (c *CLI) finish(ctx context.Context, args []string) error {
 			return fmt.Errorf("the version stays open until the package opens: %w", err)
 		}
 		c.say("The app of this version does not open: it counts as 10 errors in the script. %v\n", err)
-		fin.Reason += " (the app does not open)"
+		fin.Broken = true
 	}
+	fin.Quota = c.quota(ctx, s)
 	u, err := s.CloseVersion(v.feature, v.flow, fin)
 	if err != nil {
 		return err
@@ -353,7 +432,7 @@ func (c *CLI) finish(ctx context.Context, args []string) error {
 }
 
 func (c *CLI) status(context.Context, []string) error {
-	s, err := Open(c.Dir)
+	s, err := c.open()
 	if err != nil {
 		return err
 	}
@@ -393,8 +472,12 @@ func (c *CLI) collect(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("collect", flag.ContinueOnError)
 	listen := fs.String("listen", "127.0.0.1:4318", "address")
 	out := fs.String("out", filepath.Join(c.Dir, "telemetry.jsonl"), "file")
+	box := fs.Bool("container", false, "runs in a container, on the agents' network, and gives the terminal back")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *box {
+		return c.contain(ctx)
 	}
 	f, err := os.OpenFile(*out, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {

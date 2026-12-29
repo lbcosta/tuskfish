@@ -19,6 +19,7 @@ const (
 	Gemini  = "gemini"
 	Checks  = "checks"
 	Semgrep = "semgrep"
+	Browser = "browser"
 	squid   = "proxy"
 )
 

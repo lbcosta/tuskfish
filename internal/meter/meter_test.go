@@ -51,7 +51,7 @@ func add(t *testing.T, s *Store, phase string) string {
 
 func begin(t *testing.T, s *Store, id, flow string) {
 	t.Helper()
-	_, err := s.Start(id, flow, "HEAD")
+	_, err := s.Start(id, flow, "HEAD", nil)
 	must(t, err)
 }
 
@@ -93,19 +93,19 @@ func TestOneReadingIsSkippedInEveryFour(t *testing.T) {
 func TestOrderRules(t *testing.T) {
 	s := fresh(t)
 	app := add(t, s, App)
-	refuse(t, "simple flow first in the app phase", second(s.Start(app, Simple, "HEAD")))
-	refuse(t, "unknown flow", second(s.Start(app, "other", "HEAD")))
-	refuse(t, "unknown feature", second(s.Start("99", Tuskfish, "HEAD")))
+	refuse(t, "simple flow first in the app phase", second(s.Start(app, Simple, "HEAD", nil)))
+	refuse(t, "unknown flow", second(s.Start(app, "other", "HEAD", nil)))
+	refuse(t, "unknown feature", second(s.Start("99", Tuskfish, "HEAD", nil)))
 	begin(t, s, app, Tuskfish)
 	next := add(t, s, App)
-	refuse(t, "a feature while another is open", second(s.Start(next, Tuskfish, "HEAD")))
-	refuse(t, "second version before the first ends", second(s.Start(app, Simple, "HEAD")))
+	refuse(t, "a feature while another is open", second(s.Start(next, Tuskfish, "HEAD", nil)))
+	refuse(t, "second version before the first ends", second(s.Start(app, Simple, "HEAD", nil)))
 	end(t, s, app, Tuskfish)
-	refuse(t, "second version on the same day", second(s.Start(app, Simple, "HEAD")))
+	refuse(t, "second version on the same day", second(s.Start(app, Simple, "HEAD", nil)))
 	s.Now = func() time.Time { return time.Now().Add(24 * time.Hour) }
 	begin(t, s, app, Simple)
 	end(t, s, app, Simple)
-	refuse(t, "a third version", second(s.Start(app, Simple, "HEAD")))
+	refuse(t, "a third version", second(s.Start(app, Simple, "HEAD", nil)))
 }
 
 func second[T any](_ T, err error) error { return err }
@@ -118,15 +118,15 @@ func TestTiebreakOrder(t *testing.T) {
 	}
 	refuse(t, "draw with 5 requests", second(s.DrawOrder(Tiebreak)))
 	ids = append(ids, add(t, s, Tiebreak))
-	refuse(t, "start before the draw", second(s.Start(ids[0], Simple, "HEAD")))
+	refuse(t, "start before the draw", second(s.Start(ids[0], Simple, "HEAD", nil)))
 	s.Pick = func(int) (int, error) { return 2, nil }
 	got, err := s.DrawOrder(Tiebreak)
 	if err != nil || got != ids[2] {
 		t.Fatalf("drew %s, %v", got, err)
 	}
 	refuse(t, "a second draw", second(s.DrawOrder(Tiebreak)))
-	refuse(t, "tuskfish first where the simple flow goes first", second(s.Start(ids[0], Tuskfish, "HEAD")))
-	refuse(t, "simple first in the drawn exception", second(s.Start(ids[2], Simple, "HEAD")))
+	refuse(t, "tuskfish first where the simple flow goes first", second(s.Start(ids[0], Tuskfish, "HEAD", nil)))
+	refuse(t, "simple first in the drawn exception", second(s.Start(ids[2], Simple, "HEAD", nil)))
 	begin(t, s, ids[2], Tuskfish)
 	begin(t, s, ids[0], Simple)
 }

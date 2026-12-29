@@ -1,0 +1,1 @@
+Write harder checks than usual. Choose the consequences of each sentence that a team in a hurry would forget: how two sentences combine, unusual but valid values, the order of the actions, what must remain after the app closes and opens again. Harder never means unfair: each check still follows from its quote.

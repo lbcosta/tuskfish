@@ -130,7 +130,7 @@ func other(flow string) string {
 }
 
 // Start opens one version of a feature.
-func (s *Store) Start(feature, flow, commit string) (*Feature, error) {
+func (s *Store) Start(feature, flow, commit string, quota *float64) (*Feature, error) {
 	st, err := s.State()
 	if err != nil {
 		return nil, err
@@ -139,12 +139,15 @@ func (s *Store) Start(feature, flow, commit string) (*Feature, error) {
 	if err != nil {
 		return nil, err
 	}
+	if f.Request.Phase == Extra && f.counted() && (st.First == nil || !st.First.Extra) {
+		return nil, errors.New("the extra round only happens if the first count gives \"no proof\"")
+	}
 	for _, check := range []error{checkFlow(flow), st.checkOpen(flow), checkOnce(f, flow), st.checkOrder(f, flow), s.checkNight(f, flow)} {
 		if check != nil {
 			return nil, check
 		}
 	}
-	_, err = s.Log.Append("start", feature, flow, start{commit, f.Flows[other(flow)] != nil})
+	_, err = s.Log.Append("start", feature, flow, start{commit, f.Flows[other(flow)] != nil, quota})
 	return f, err
 }
 
@@ -221,6 +224,42 @@ func (s *Store) open(feature, flow string) (*Feature, *Version, error) {
 		return nil, nil, fmt.Errorf("feature %s is not open on the %s flow", feature, flow)
 	}
 	return f, v, nil
+}
+
+// Drop takes a feature out of both sides, before any result is known.
+func (s *Store) Drop(id, why string) error {
+	st, err := s.State()
+	if err != nil {
+		return err
+	}
+	f, err := st.feature(id)
+	if err != nil {
+		return err
+	}
+	if why == "" || f.Dropped != "" || f.Exam != nil {
+		return errors.New("a feature can only be left out with a reason, once, and before its script runs")
+	}
+	for flow, v := range f.Flows {
+		if v.Finished == nil {
+			return fmt.Errorf("close the open version first: meter finish %s %s", id, flow)
+		}
+	}
+	_, err = s.Log.Append("drop", id, "", dropData{why})
+	return err
+}
+
+// finished tells whether every counted feature up to a phase has both versions.
+func (st *State) finished(phase string) error {
+	if _, drawn := st.Drawn[phase]; !drawn {
+		return errors.New("the tiebreak was not drawn yet")
+	}
+	for _, id := range st.Order {
+		f := st.Features[id]
+		if f.counted() && !f.done() && (f.Request.Phase != Extra || phase == Extra) {
+			return fmt.Errorf("feature %s has not ended on both flows yet", id)
+		}
+	}
+	return nil
 }
 
 // AddCorrection records something fixed after the PR opened.

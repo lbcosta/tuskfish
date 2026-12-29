@@ -22,11 +22,14 @@ func prepareClaude(r *Runner, s Session, id, schema, _ string, b *sandbox.Box) e
 	tools := strings.Join(s.Tools, ",")
 	b.Command = []string{
 		"claude", "--print", "--output-format", "stream-json", "--verbose",
-		"--agent", s.Agent, "--model", s.Model.Model, "--effort", s.Model.Effort, "--max-turns", strconv.Itoa(s.Turns),
+		"--model", s.Model.Model, "--effort", s.Model.Effort, "--max-turns", strconv.Itoa(s.Turns),
 		"--permission-mode", "dontAsk", "--tools", tools, "--allowedTools", tools,
 		// Only the project's settings, no MCP server and no skill.
 		"--setting-sources", "project", "--strict-mcp-config", "--disable-slash-commands",
 		"--json-schema", schema,
+	}
+	if s.Agent != "" {
+		b.Command = append(b.Command, "--agent", s.Agent)
 	}
 	if s.Resume != "" {
 		b.Command = append(b.Command, "--resume", id)

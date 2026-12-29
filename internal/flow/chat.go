@@ -90,7 +90,7 @@ func (i Interview) open(ctx context.Context, home string, mounts []sandbox.Mount
 		"--setting-sources", "project", "--strict-mcp-config",
 	}, args...)
 	return i.Docker.Run(ctx, sandbox.Box{
-		Image: image, Net: sandbox.Agents, Terminal: true, Command: command, Env: i.Env,
+		Name: "interview", Image: image, Net: sandbox.Agents, Terminal: true, Command: command, Env: i.Env,
 		Mounts:  append(mounts, sandbox.Mount{Host: home, Path: sandbox.Home}, sandbox.Mount{Host: plugin, Path: pluginPath, ReadOnly: true}),
 		Secrets: map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": token},
 		Stdin:   os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,
@@ -102,33 +102,50 @@ func resumable(home string) bool {
 	return err == nil && len(found) > 0
 }
 
+// Draft is the interview of the constitution that is not approved yet: a copy
+// of the project, where the text is written, and the conversation. It outlives
+// the interview, so a refusal loses nothing.
+type Draft struct{ Dir string }
+
+// Work is the copy of the project.
+func (d Draft) Work() string { return filepath.Join(d.Dir, "work") }
+
+func (d Draft) home() string { return filepath.Join(d.Dir, "interview") }
+
+// Exists tells if there is an interview to go back to.
+func (d Draft) Exists() bool { return resumable(d.home()) }
+
+// Discard deletes the text and the conversation.
+func (d Draft) Discard() error { return os.RemoveAll(d.Dir) }
+
+// begin copies the project, unless it goes back to an interview.
+func (d Draft) begin(ctx context.Context, repo gitx.Repo) (args []string, err error) {
+	if d.Exists() {
+		return []string{"--continue"}, nil
+	}
+	if err := d.Discard(); err != nil {
+		return nil, err
+	}
+	for _, dir := range []string{d.Work(), d.home()} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	return []string{"/tuskfish:constitution"}, copyLive(ctx, repo, d.Work())
+}
+
 // Constitution opens the interview on a copy of the project and returns the
 // files it changed, which are only the constitution and the ADRs. Nothing
 // reaches the project before the maintainer agrees.
-func (i Interview) Constitution(ctx context.Context, repo gitx.Repo) (dir string, changed []string, remove func(), err error) {
-	dir, remove, err = tempDir()
+func (i Interview) Constitution(ctx context.Context, repo gitx.Repo, d Draft) ([]string, error) {
+	args, err := d.begin(ctx, repo)
 	if err != nil {
-		return "", nil, nil, err
+		return nil, err
 	}
-	defer func() {
-		if err != nil {
-			remove()
-		}
-	}()
-	if err := copyLive(ctx, repo, dir); err != nil {
-		return "", nil, nil, err
+	if err := i.open(ctx, d.home(), sandbox.Workspace(d.Work(), sandbox.Protected), scaffold.Values{}, args); err != nil {
+		return nil, err
 	}
-	home, removeHome, err := tempDir()
-	if err != nil {
-		return "", nil, nil, err
-	}
-	defer removeHome()
-	mounts := sandbox.Workspace(dir, sandbox.Protected)
-	if err := i.open(ctx, home, mounts, scaffold.Values{}, []string{"/tuskfish:constitution"}); err != nil {
-		return "", nil, nil, err
-	}
-	changed, err = constitutionFiles(repo.Dir, dir)
-	return dir, changed, remove, err
+	return constitutionFiles(repo.Dir, d.Work())
 }
 
 func copyLive(ctx context.Context, repo gitx.Repo, dir string) error {

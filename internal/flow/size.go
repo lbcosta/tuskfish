@@ -53,7 +53,7 @@ func (f *Flow) approveRest(ctx context.Context) error {
 func (f *Flow) approvePaths() error {
 	want := f.Feature.WantPaths
 	f.say("The Builder wants to change sensitive files in feature %s:\n%s", f.Feature.ID, bullets(want))
-	yes, err := f.Ask.Yes("Do you allow it?")
+	yes, err := f.Ask.Sure("Do you allow it?")
 	if err != nil {
 		return err
 	}
@@ -70,7 +70,7 @@ func (f *Flow) approvePaths() error {
 }
 
 func (f *Flow) approveSize(lines int) error {
-	yes, err := f.Ask.Yes("The feature has " + strconv.Itoa(lines) + " lines of code, above the limit. Go on like this?")
+	yes, err := f.Ask.Sure("The feature has " + strconv.Itoa(lines) + " lines of code, above the limit. Go on like this?")
 	if err != nil {
 		return err
 	}

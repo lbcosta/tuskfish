@@ -6,12 +6,11 @@ import (
 	"strings"
 
 	"github.com/lbcosta/tuskfish/internal/agent"
-	"github.com/lbcosta/tuskfish/internal/feature"
 )
 
 type analysis struct {
-	Blockers     []analysisGap `json:"blockers"`
-	Observations []string      `json:"observations"`
+	Blockers []analysisGap `json:"blockers"`
+	Notes    []note        `json:"notes"`
 }
 
 type analysisGap struct {
@@ -41,9 +40,9 @@ func (f *Flow) analyze(ctx context.Context) error {
 		return err
 	}
 	defer remove()
-	f.say("Gemini is checking the spec, the plan, the tasks and the tests...")
+	f.say("The Plan and Test Reviewer is checking the spec, the plan, the tasks and the tests...")
 	request := fmt.Sprintf("Analyze feature %s, in %s. Its acceptance tests are the functions whose names start with TestF%s. How each one fails today is in %s/red/.\n\nThe Tester had these rules.\n%s\n\n%s",
-		f.Feature.ID, f.Feature.Folder(), f.Feature.ID, f.Feature.Folder(), prompt("tests.md"), prompt("blocking.md"))
+		f.Feature.ID, f.Feature.Folder(), f.Feature.ID, f.Feature.Folder(), prompt("tests.md"), prompt("blocking.md")+"\n\n"+prompt("notes.md"))
 	got, _, err := agent.Ask[analysis](ctx, f.Agents, f.session("goldfish-analyze", "goldfish-analyze", dir, request))
 	if err != nil {
 		return err
@@ -52,7 +51,8 @@ func (f *Flow) analyze(ctx context.Context) error {
 }
 
 func (f *Flow) analyzed(ctx context.Context, got analysis) error {
-	r := feature.Review{Hash: f.Feature.Red, Observations: got.Observations}
+	r := sorted(got.Notes)
+	r.Hash = f.Feature.Red
 	byPlace := map[string][]string{}
 	for _, b := range got.Blockers {
 		r.Blockers = append(r.Blockers, b.String())
@@ -67,7 +67,7 @@ func (f *Flow) analyzed(ctx context.Context, got analysis) error {
 		if err := f.Feature.Save(); err != nil {
 			return err
 		}
-		return f.pause(ctx, "Gemini found nothing that blocks the work. Its notes:\n"+bullets(r.Observations), f.next(""))
+		return f.pause(ctx, "The Plan and Test Reviewer found nothing that blocks the work. Its notes:\n"+bullets(r.Notes()), f.next(""))
 	}
 	if len(byPlace["spec"]) > 0 || f.Feature.AnalysisRounds >= f.Config.Goldfish.MaxRounds {
 		if err := f.Feature.Save(); err != nil {
@@ -75,7 +75,7 @@ func (f *Flow) analyzed(ctx context.Context, got analysis) error {
 		}
 		return f.analysisStop()
 	}
-	f.say("Gemini found %d problem(s). Back to whoever wrote it:\n%s", len(r.Blockers), bullets(r.Blockers))
+	f.say("The Plan and Test Reviewer found %d problem(s). Back to whoever wrote it:\n%s", len(r.Blockers), bullets(r.Blockers))
 	if err := f.sendBack(byPlace["plan"], byPlace["tests"]); err != nil {
 		return err
 	}
@@ -96,14 +96,14 @@ func (f *Flow) sendBack(plan, tests []string) error {
 }
 
 func (f *Flow) analysisStop() error {
-	return f.stop("approve", "Gemini still sees problems:\n- %s\nIf the spec is wrong, change it with: tuskfish chat %s", strings.Join(f.Feature.Analysis.Blockers, "\n- "), f.Feature.ID)
+	return f.stop("approve", "The Plan and Test Reviewer still sees problems:\n- %s\nIf the spec is wrong, change it with: tuskfish chat %s", strings.Join(f.Feature.Analysis.Blockers, "\n- "), f.Feature.ID)
 }
 
 // approveAnalysis lets the maintainer overrule the reader or side with it.
 func (f *Flow) approveAnalysis() error {
 	r := f.Feature.Analysis
-	f.say("What Gemini still reports on feature %s:\n%s", f.Feature.ID, bullets(r.Blockers))
-	yes, err := f.Ask.Yes("Go on to the code anyway?")
+	f.say("What the Plan and Test Reviewer still reports on feature %s:\n%s", f.Feature.ID, bullets(r.Blockers))
+	yes, err := f.Ask.Sure("Go on to the code anyway?")
 	if err != nil {
 		return err
 	}

@@ -51,7 +51,7 @@ func TestUntilThePullRequest(t *testing.T) {
 		if _, err := workspace.Read(dir, b.Feature.Folder()+"/red/T-01.log"); err == nil {
 			t.Error("the last reader must not see the logs of the work")
 		}
-		return divergence{[]codeGap{}, []unasked{}, []string{"Sum | large was not tested."}}
+		return divergence{[]codeGap{}, []unasked{}, []note{{Text: "Sum | large was not tested.", Level: "recommended", IfLeftAsIs: "Nothing."}}}
 	}
 	must(t, b.Run(t.Context()))
 	pushed, err := b.pushes.Git(t.Context(), "rev-parse", "feature/001-sum")
@@ -61,7 +61,7 @@ func TestUntilThePullRequest(t *testing.T) {
 	pr := b.sent("POST /repos/someone/app/pulls")
 	for _, want := range []string{
 		"\nAdd\n", "**For the user:** adding now works.", "| AC-01: 1 and 2 give 3. | `TestF001AC01Sum` | failed | passed |",
-		"| convergence | passed | Sum \\| large", "| mutation | did not run: comes in the 2nd delivery", "14 lines", "/blob/" + b.Feature.Head + "/specs/001-sum/plan.md",
+		"| convergence | passed | Recommended: Sum \\| large", "| mutation | did not run: comes in the 2nd delivery", "14 lines", "/blob/" + b.Feature.Head + "/specs/001-sum/plan.md",
 	} {
 		if !strings.Contains(pr, want) {
 			t.Errorf("the pull request lacks %q:\n%s", want, pr)
@@ -138,7 +138,7 @@ func TestGapNeedsAFailingTest(t *testing.T) {
 	calls := 0
 	b.cast["goldfish-converge"] = func(string, string) any {
 		if calls++; calls > 1 {
-			return divergence{[]codeGap{}, []unasked{}, []string{}}
+			return divergence{[]codeGap{}, []unasked{}, []note{}}
 		}
 		fails := `if v, _ := Sum("", "2"); v != 2 { t.Error(v) }`
 		return divergence{[]codeGap{
@@ -149,7 +149,7 @@ func TestGapNeedsAFailingTest(t *testing.T) {
 			{Criterion: "AC-02", Kind: "wrong", SpecLine: "1 and 2 give 3.", Problem: "outside", Folder: "../x", Test: gapTest("TestF001AC02Gap", "t.Fail()")},
 			{Criterion: "AC-09", Kind: "missing", SpecLine: "1 and 2 give 3.", Problem: "does not exist", Folder: ".", Test: gapTest("TestF001AC09Gap", "t.Fail()")},
 			{Criterion: "AC-01", Kind: "missing", SpecLine: "3 numbers", Problem: "invented", Folder: ".", Test: gapTest("TestF001AC01GapInvented", "t.Fail()")},
-		}, []unasked{}, []string{}}
+		}, []unasked{}, []note{}}
 	}
 	good := b.cast["builder"]
 	b.cast["builder"] = func(dir, request string) any {

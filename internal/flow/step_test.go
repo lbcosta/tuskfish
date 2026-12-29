@@ -38,7 +38,7 @@ func TestOneStepAtATime(t *testing.T) {
 	must(t, b.Run(t.Context()))
 	b.wantPauses(
 		"Feature 001, one step at a time.", "The plan is ready, with 1 task(s)", "The acceptance tests are ready",
-		"Gemini found nothing that blocks", "T-01 (AC-01, AC-02) is ready", "Verify, tests: passed", "Verify, static: passed",
+		"The Plan and Test Reviewer found nothing that blocks", "T-01 (AC-01, AC-02) is ready", "Verify, tests: passed", "Verify, static: passed",
 		"Verify, dependencies: passed", "Verify, security: passed", "Verify, convergence: passed", "Verify, standards: passed",
 		"Verify, measurement did not run",
 	)
@@ -61,17 +61,20 @@ func TestStopAndGoOn(t *testing.T) {
 	b.out.Reset()
 	b.answers("yes", "no")
 	b.wantStop(b.Run(t.Context()), "You stopped here", "run -step")
-	b.wantPauses("Feature 001, one step at a time.", "Gemini found nothing that blocks")
+	b.wantPauses("Feature 001, one step at a time.", "The Plan and Test Reviewer found nothing that blocks")
 }
 
 func TestStopBeforeSending(t *testing.T) {
 	b := approved(t)
 	b.Step = true
-	b.answers(append(slices.Repeat([]string{"yes"}, 11), "no")...)
+	b.answers(append(slices.Repeat([]string{"yes"}, 11), "")...) // Enter is not enough to send
 	b.wantStop(b.Run(t.Context()), "You stopped here", "run -step")
 	if b.sent("POST") != "" {
 		t.Error("nothing may reach GitHub before the last yes")
 	}
+	b.out.Reset()
+	b.answers("")
+	b.wantStop(b.Run(t.Context()), "You stopped here", "run -step")
 	b.out.Reset()
 	b.answers("yes")
 	must(t, b.Run(t.Context()))

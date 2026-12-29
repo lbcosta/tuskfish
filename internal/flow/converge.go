@@ -16,9 +16,9 @@ import (
 )
 
 type divergence struct {
-	Gaps         []codeGap `json:"gaps"`
-	Unasked      []unasked `json:"unasked" doc:"Behavior that the code has and nobody asked for."`
-	Observations []string  `json:"observations"`
+	Gaps    []codeGap `json:"gaps"`
+	Unasked []unasked `json:"unasked" doc:"Behavior that the code has and nobody asked for."`
+	Notes   []note    `json:"notes"`
 }
 
 type unasked struct {
@@ -46,12 +46,12 @@ func (f *Flow) converge(ctx context.Context, in *inspection) (*failure, error) {
 	}
 	defer remove()
 	request := fmt.Sprintf("Compare the code with the spec of feature %s, in %s. The test function of a gap is named like %sGap, with the number of its criterion.\n\n%s",
-		f.Feature.ID, f.Feature.Folder(), testName(f.Feature.ID, "AC-01"), prompt("blocking.md"))
+		f.Feature.ID, f.Feature.Folder(), testName(f.Feature.ID, "AC-01"), prompt("blocking.md")+"\n\n"+prompt("notes.md"))
 	got, _, err := agent.Ask[divergence](ctx, f.Agents, f.session("goldfish-converge", "goldfish-converge", dir, request))
 	if err != nil {
 		return nil, err
 	}
-	in.notes = got.Observations
+	in.notes = sorted(got.Notes).Notes()
 	for _, u := range got.Unasked {
 		in.notes = append(in.notes, u.note(dir, f.Feature.Spec()))
 	}

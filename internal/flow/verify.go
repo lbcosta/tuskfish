@@ -75,9 +75,9 @@ func (f *Flow) stages() []stage {
 		{"dependencies", "a script looks for known vulnerabilities in the packages.", f.dependencies},
 		{"security", "a script looks for insecure code (Semgrep).", f.security},
 		{"mutation", "", skip("comes in the 2nd delivery of tuskfish")},
-		{"convergence", "Gemini compares the code with the spec, without having seen the work.", f.converge},
-		{standardsStage, "Gemini reads the change against the project's standards. It only leaves notes for the pull request.", f.standards},
-		{"Claude Security", "", skip("does not exist yet in this version of tuskfish")},
+		{"convergence", "the Code Reviewer compares the code with the spec, without having seen the work.", f.converge},
+		{standardsStage, "the Standards Reviewer reads the change against the project's standards. It only leaves notes for the pull request.", f.standards},
+		{"security review", "", skip("does not exist yet in this version of tuskfish")},
 		{"measurement", "a script lists the criteria that nobody measured yet.", f.measured},
 	}
 }

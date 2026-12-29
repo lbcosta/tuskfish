@@ -37,7 +37,7 @@ func (c *CLI) accept(context.Context, []string) error {
 	if st.Totals {
 		return errors.New("the totals were already seen, and the answer cannot change anymore")
 	}
-	yes, err := c.Ask.Yes("If tuskfish reduces the errors, do you accept the work that it gives you?")
+	yes, err := c.Ask.YesOrNo("If tuskfish reduces the errors, do you accept the work that it gives you?")
 	if err != nil {
 		return err
 	}

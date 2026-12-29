@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -181,6 +182,22 @@ func TestRunsThatStartTogetherShareTheProxy(t *testing.T) {
 	for range runs {
 		if err := <-failed; err != nil {
 			t.Error(err)
+		}
+	}
+}
+
+func TestContainerNames(t *testing.T) {
+	for _, c := range []struct {
+		box  Box
+		want string
+	}{
+		{Box{Name: "planner", Image: "tuskfish-claude:1a2b"}, `^tuskfish-planner-[a-z0-9]{6}$`},
+		{Box{Image: "tuskfish-checks:1a2b"}, `^tuskfish-checks-[a-z0-9]{6}$`},
+		{Box{Image: "registry:5000/team/tool:1"}, `^tuskfish-[a-z0-9.-]+$`},
+	} {
+		first, second := c.box.name(), c.box.name()
+		if !regexp.MustCompile(c.want).MatchString(first) || first == second {
+			t.Error(first, second)
 		}
 	}
 }

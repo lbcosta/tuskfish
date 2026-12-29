@@ -15,11 +15,11 @@ If `$ARGUMENTS/spec.md` exists, continue from it. If `/review/spec.md` exists, a
 
 ## Interview
 
-Read `constitution.md`, `AGENTS.md`, `GLOSSARY.md` and the code the feature touches. Do not ask what they already answer.
+Read `constitution.md`, `AGENTS.md`, `GLOSSARY.md` and the code the feature touches. Do not ask what they already answer, nor what the maintainer said when the interview opened.
 
 {{.Interview}}
 
-- The first round is about the goal: what problem this solves, and for whom.
+- The first round completes what the maintainer told you: what problem this solves, and for whom.
 - Then cover edge cases, empty states, errors, limits, what happens to existing data, who may do it, what stays out, and the security risks of the OWASP Top 10 that apply.
 - Write each answer into the spec as soon as you have it. A decision that stays only in the conversation is lost: whoever plans, tests and builds reads only the files.
 - Every acceptance criterion must be verifiable by someone who was not here.
@@ -56,6 +56,7 @@ For the user: one line without jargon with what changes for whoever uses it. It 
 - At most {{.MaxCriteria}} criteria. If it needs more, propose splitting the feature in two.
 - "Out of scope" is mandatory. If nothing was left out, ask the maintainer to confirm it and write "Nothing was left out."
 - A functional criterion becomes an automated test. State the starting data, the action and the exact result: texts, numbers, status codes.
+- Each constraint about what the application does is exercised by at least one criterion. Tests come only from the criteria: a promise without one is never tested. Near the limit of criteria, add the case to one that exists.
 - A refusal says the exact message and that nothing changed.
 - A criterion that is not functional names the step that measures it: `static`, `dependencies`, `security`, `convergence` or `measurement`.
 - No technical detail: no file, function, package or database names.
@@ -98,6 +99,8 @@ First compare what they understood with what the maintainer wants. A wrong under
 
   The reader had `constitution.md`, `AGENTS.md`, `GLOSSARY.md`, the spec and the code. "It was intentional" is not proof. If the reader misunderstood the text, do not contest: fix it. You wrote the spec, and wanting to defend it is not a reason. The maintainer confirms each contest in `tuskfish check`, and a confirmed one does not come back.
 - **Ask:** you cannot tell, or the proof is something the reader could not see. Take it to the maintainer.
+
+The review may also have notes, which block nothing. Settle the ones under "Recommended" in the same way as a gap, without contesting. Leave the ones under "Optional" alone, unless the maintainer asks.
 
 ## Diagrams
 

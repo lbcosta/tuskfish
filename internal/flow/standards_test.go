@@ -28,7 +28,7 @@ func TestReadersOnlyInformAboutStyleAndExtras(t *testing.T) {
 		return divergence{[]codeGap{}, []unasked{
 			{File: "app.go", Behavior: "it also subtracts", SpecLine: "Subtracting."},
 			{File: "app.go", Behavior: "it also logs", SpecLine: "invented words"},
-		}, []string{}}
+		}, []note{}}
 	}
 	b.cast["goldfish-standards"] = func(dir, request string) any {
 		diff, err := workspace.Read(dir, b.Feature.Folder()+"/change.diff")
@@ -77,7 +77,7 @@ func TestReadersOnlyInformAboutStyleAndExtras(t *testing.T) {
 func TestStandardsReaderThatFailsDoesNotStop(t *testing.T) {
 	b := approved(t)
 	b.cast["goldfish-standards"] = func(string, string) any { return "no answer" }
-	if pr := b.pull(); !strings.Contains(pr, "This reading did not run: the answer of agent goldfish-standards is not valid") {
+	if pr := b.pull(); !strings.Contains(pr, "This reading did not run: the answer of the Standards Reviewer is not valid") {
 		t.Error(pr)
 	}
 	if got := b.Feature.Stages[6]; got.Result != feature.Skipped {
@@ -93,6 +93,12 @@ func TestWarningWhenTheMergeIsHardToUndo(t *testing.T) {
 		p.HardToUndo = []string{"numbers are stored as text"}
 		p.DataModel = "A table."
 		return p
+	}
+	b.wantStop(b.Run(t.Context()), "hard to undo", "approve")
+	b.answers("", "Keep the data.")
+	_ = b.Approve(t.Context())
+	if b.Feature.ApprovedPlan != "" {
+		t.Error("Enter approved a plan that is hard to undo")
 	}
 	b.wantStop(b.Run(t.Context()), "hard to undo", "approve")
 	b.answers("yes")

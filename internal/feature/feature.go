@@ -19,12 +19,32 @@ import (
 	"github.com/lbcosta/tuskfish/internal/plan"
 )
 
+// The levels of a note. templates/prompts/notes.md says what each one means. A
+// gap is not a note: it blocks the work.
+const (
+	Recommended = "Recommended"
+	Optional    = "Optional"
+)
+
+// Notes lists the notes with their levels, the recommended ones first.
+func (r Review) Notes() []string {
+	var out []string
+	for _, n := range r.Recommended {
+		out = append(out, Recommended+": "+n)
+	}
+	for _, n := range r.Optional {
+		out = append(out, Optional+": "+n)
+	}
+	return out
+}
+
 // Review is a reviewer's answer about one version of a document.
 type Review struct {
-	Hash         string   `json:"hash"`
-	Blockers     []string `json:"blockers,omitempty"`
-	Observations []string `json:"observations,omitempty"`
-	Skipped      bool     `json:"skipped,omitempty"`
+	Hash        string   `json:"hash"`
+	Blockers    []string `json:"blockers,omitempty"`
+	Recommended []string `json:"recommended,omitempty"`
+	Optional    []string `json:"observations,omitempty"` // the name in features that already exist
+	Skipped     bool     `json:"skipped,omitempty"`
 	// Understanding is what the reviewer says the document means.
 	Understanding string `json:"understanding,omitempty"`
 }

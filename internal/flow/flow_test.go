@@ -152,13 +152,13 @@ func newBench(t *testing.T) *bench {
 	b := &bench{origin: origin, t: t, out: &bytes.Buffer{}, cast: actors{}, store: store}
 	b.Flow = &Flow{Feature: f, Config: cfg, Out: b.out, Checks: checks.Checker{Containers: b.cast, Modules: filepath.Join(top, "modules")}, Agents: &agent.Runner{Containers: b.cast, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record}}
 	b.writeSpec(goodSpec)
-	b.cast["goldfish-spec"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Observations: []string{}} }
+	b.cast["goldfish-spec"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Notes: []note{}} }
 	b.cast["planner"] = func(string, string) any { return goodPlan() }
 	b.cast["tester"] = func(dir, _ string) any { b.write(dir, testsFile, goodTests); return testsAnswer{} }
-	b.cast["goldfish-analyze"] = func(string, string) any { return analysis{[]analysisGap{}, []string{}} }
+	b.cast["goldfish-analyze"] = func(string, string) any { return analysis{[]analysisGap{}, []note{}} }
 	b.cast["golangci-lint"] = func(string, string) any { return `{"Issues":[]}` }
 	b.cast["semgrep"] = func(string, string) any { return `{"results":[]}` }
-	b.cast["goldfish-converge"] = func(string, string) any { return divergence{[]codeGap{}, []unasked{}, []string{}} }
+	b.cast["goldfish-converge"] = func(string, string) any { return divergence{[]codeGap{}, []unasked{}, []note{}} }
 	b.cast["goldfish-standards"] = func(string, string) any { return standards{[]point{}} }
 	b.hub(filepath.Join(top, "hub"))
 	b.cast["builder"] = func(dir, _ string) any {
@@ -261,13 +261,16 @@ func TestSpecIsCheckedBeforeAnyAgent(t *testing.T) {
 
 func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
 	b := newBench(t)
-	b.cast["goldfish-spec"] = func(dir, _ string) any {
+	b.cast["goldfish-spec"] = func(dir, request string) any {
+		if !strings.Contains(request, "a constraint about what the application does that no acceptance criterion exercises") {
+			t.Error("a promise that no test would check must be a blocker")
+		}
 		for name, want := range map[string]bool{b.Feature.Spec(): true, "app.go": true, "constitution.md": true, "specs/000-old/spec.md": false, ".claude/settings.json": false} {
 			if _, err := workspace.Read(dir, name); (err == nil) != want {
 				t.Errorf("%s in the reviewer's copy: %v", name, err)
 			}
 		}
-		return specGaps{Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept."}}, Observations: []string{}}
+		return specGaps{Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept."}}, Notes: []note{}}
 	}
 	b.wantStop(b.Check(t.Context(), false), "negative", "chat")
 	review, err := workspace.Read(ReviewDir(b.Feature), "spec.md")
@@ -374,6 +377,31 @@ func TestForeignChangesStopTheRun(t *testing.T) {
 	_, err := b.Feature.Repo().Git(t.Context(), "-c", "user.name=x", "-c", "user.email=x@localhost", "commit", "-qam", "x")
 	must(t, err)
 	b.wantStop(b.Run(t.Context()), "did not make", "run")
+}
+
+func TestDraftOfTheConstitution(t *testing.T) {
+	b := newBench(t)
+	d := Draft{Dir: filepath.Join(t.TempDir(), "constitution")}
+	repo := b.Feature.Repo()
+	args, err := d.begin(t.Context(), repo)
+	if err != nil || args[0] != "/tuskfish:constitution" {
+		t.Fatal(args, err)
+	}
+	must(t, workspace.Write(d.Work(), "constitution.md", "draft"))
+	must(t, workspace.Write(d.home(), ".claude/projects/work/one.jsonl", "{}"))
+	if args, err = d.begin(t.Context(), repo); err != nil || args[0] != "--continue" {
+		t.Error(args, err)
+	}
+	if text, _ := workspace.Read(d.Work(), "constitution.md"); text != "draft" {
+		t.Error("going back must keep the text:", text)
+	}
+	must(t, d.Discard())
+	if _, err = d.begin(t.Context(), repo); err != nil {
+		t.Error(err)
+	}
+	if text, _ := workspace.Read(d.Work(), "constitution.md"); text != "Be simple.\n" {
+		t.Error("a new interview starts from the project:", text)
+	}
 }
 
 func TestConstitutionKeepsOnlyItsFiles(t *testing.T) {

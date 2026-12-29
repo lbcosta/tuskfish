@@ -137,7 +137,7 @@ func TestFromTheLimitToTheVerdict(t *testing.T) {
 		out.Reset()
 		return (&CLI{Dir: s.Dir, Ask: ask.New(strings.NewReader(input), &out), Out: &out, SkipPackage: true}).Run(t.Context(), []string{command})
 	}
-	must(t, step("1\n", "accept"))
+	must(t, step("yes\n", "accept"))
 	refuse(t, "the account without the extra requests", step("", "verdict"))
 	extra := compared(t, s, Extra, Simple)
 	for range 5 {

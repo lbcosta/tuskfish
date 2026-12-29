@@ -20,10 +20,14 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 	}
 	f.say("\n=== %s", strings.TrimSpace(done))
 	for _, name := range files {
-		f.say("See: %s", f.path(name))
+		f.say("%s", f.path(name)) // alone in its line: a link cut in two does not open
 	}
 	f.say("Next: %s", next)
-	yes, err := f.goOn(ctx)
+	question := f.Ask.Yes
+	if next == publishes {
+		question = f.Ask.Sure // what goes to GitHub may be public, and stays there
+	}
+	yes, err := f.goOn(ctx, question)
 	if err != nil && !errors.Is(err, ask.ErrClosed) {
 		return err
 	}
@@ -34,14 +38,14 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 }
 
 // goOn asks, but does not hold a run that was interrupted.
-func (f *Flow) goOn(ctx context.Context) (bool, error) {
+func (f *Flow) goOn(ctx context.Context, question func(string) (bool, error)) (bool, error) {
 	type answer struct {
 		yes bool
 		err error
 	}
 	got := make(chan answer, 1)
 	go func() {
-		yes, err := f.Ask.Yes("Go on?")
+		yes, err := question("Go on?")
 		got <- answer{yes, err}
 	}()
 	select {
@@ -60,29 +64,26 @@ func (f *Flow) command(name string) string {
 	return "tuskfish " + name + " " + f.Feature.ID
 }
 
-// change is how the maintainer reads the last commit.
-func (f *Flow) change() string {
-	return "\nTo read the change: git -C " + f.Feature.Tree + " show " + f.Feature.Head[:min(7, len(f.Feature.Head))]
-}
-
 // next says what a run does from here.
 func (f *Flow) next(seam string) string {
 	s := f.Feature.State
 	task := f.nextTask(seam)
 	switch {
 	case s.PlanSpec != s.ApprovedSpec:
-		return "the Planner (Claude) reads the spec and the code and writes the plan. A script cuts it into tasks."
+		return "the Planner reads the spec and the code and writes the plan. A script cuts it into tasks."
 	case s.Red == "":
-		return "the Tester (Claude) writes the acceptance tests. They must fail now, because the code does not exist yet."
+		return "the Tester writes the acceptance tests. They must fail now, because the code does not exist yet."
 	case !s.AnalysisOK:
-		return "Gemini, which saw none of the work, checks whether the spec, the plan, the tasks and the tests agree."
+		return "the Plan and Test Reviewer, which saw none of the work, checks whether the spec, the plan, the tasks and the tests agree."
 	case task != nil:
-		return "the Builder (Claude) writes the code of " + taskName(*task) + ". Scripts run the tests after each attempt."
+		return "the Builder writes the code of " + taskName(*task) + ". Scripts run the tests after each attempt."
 	case s.Verified != s.Head:
 		return "Verify, from the cheapest check to the most expensive. First, " + f.stages()[0].what
 	}
-	return "the branch goes to GitHub with the agents' account, and the pull request opens."
+	return publishes
 }
+
+const publishes = "the branch goes to GitHub with the agents' account, and the pull request opens."
 
 func taskName(t plan.Task) string {
 	if len(t.Covers) == 0 {
@@ -130,7 +131,11 @@ func (f *Flow) pauseRefused(ctx context.Context, who string, attempt, limit int,
 }
 
 func (f *Flow) pauseTask(ctx context.Context, t plan.Task, skipped bool) error {
-	done := taskName(t) + " is ready, with its tests passing." + f.change()
+	change, err := f.change(ctx)
+	if err != nil {
+		return err
+	}
+	done := taskName(t) + " is ready, with its tests passing." + change
 	if skipped {
 		done = taskName(t) + " needed no work: the code of an earlier task already passes its tests."
 	}

@@ -22,7 +22,7 @@ func (b *bench) missing(name string) {
 }
 
 func oneGap(settled string) specGaps {
-	return specGaps{Understanding: "Two numbers are added.", Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept.", Settled: settled}}, Observations: []string{}}
+	return specGaps{Understanding: "Two numbers are added.", Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept.", Settled: settled}}, Notes: []note{}}
 }
 
 func TestWhatTheReaderUnderstoodIsShown(t *testing.T) {
@@ -110,7 +110,7 @@ func TestGlossaryArrivesWithTheSpec(t *testing.T) {
 		if text, err := workspace.Read(dir, glossary); err != nil || !strings.Contains(text, term) {
 			t.Error("the reader needs the new terms:", text, err)
 		}
-		return specGaps{Blockers: []specGap{}, Observations: []string{}}
+		return specGaps{Blockers: []specGap{}, Notes: []note{}}
 	}
 	b.approveSpec()
 	if !strings.Contains(b.out.String(), "changes the project's glossary") {
@@ -243,4 +243,28 @@ func TestResearchOnlyOnSitesTheMaintainerAllowed(t *testing.T) {
 		t.Error("the session must follow the list:", command, reach)
 	}
 	must(t, b.clean(t.Context()))
+}
+
+func TestNotesComeWithTheReadersAdvice(t *testing.T) {
+	b := newBench(t)
+	b.cast["goldfish-spec"] = func(string, string) any {
+		return specGaps{Blockers: []specGap{}, Notes: []note{
+			{Text: "The old file is not tested.", Level: "recommended", IfLeftAsIs: "It may stop opening."},
+			{Text: "Remove or delete.", Level: "optional", IfLeftAsIs: "Nothing."},
+		}}
+	}
+	must(t, b.Check(t.Context(), false)) // a note blocks nothing
+	review, err := workspace.Read(ReviewDir(b.Feature), "spec.md")
+	must(t, err)
+	for where, text := range map[string]string{"screen": b.out.String(), "interview": review} {
+		worth, ignore := strings.Index(text, "It may stop opening."), strings.Index(text, "Remove or delete.")
+		if worth < 0 || ignore < worth {
+			t.Errorf("%s: the recommended note comes first:\n%s", where, text)
+		}
+	}
+	b.answers("")
+	b.wantStop(b.Approve(t.Context()), "not approved", "chat") // Enter does not ignore a recommendation
+	if !strings.Contains(b.out.String(), "recommends 1 change(s)") {
+		t.Error(b.out.String())
+	}
 }

@@ -160,3 +160,30 @@ func (r geminiResult) fill(s Session, out *Outcome) error {
 	out.Problem = strings.Join(p, "; ")
 	return nil
 }
+
+// geminiActs tells each action once, when it starts: its end repeats it. The
+// program does not show the reasoning of Gemini.
+func geminiActs(line []byte) []string {
+	var e struct {
+		Step struct {
+			State string `json:"state"`
+			Type  string `json:"step_type"`
+			Tool  string `json:"tool_name"`
+			Text  string `json:"text_delta"`
+			Info  struct {
+				Parameters struct {
+					Path string `json:"Path"`
+				} `json:"parameters"`
+			} `json:"tool_info"`
+		} `json:"step_update"`
+	}
+	switch {
+	case json.Unmarshal(line, &e) != nil || e.Step.State != "ACTIVE":
+		return nil
+	case e.Step.Text != "":
+		return []string{"writes the answer"}
+	case e.Step.Type != "tool":
+		return nil
+	}
+	return []string{act(e.Step.Tool, e.Step.Info.Parameters.Path)}
+}

@@ -50,7 +50,7 @@ func TestWhatWritersSee(t *testing.T) {
 	builder := b.cast["builder"]
 	b.cast["goldfish-analyze"] = func(dir, _ string) any {
 		see(dir, map[string]bool{b.Feature.Folder() + "/red/T-01.log": true, testsFile: true, b.Feature.Folder() + "/tasks.md": true, ".claude/settings.json": false})
-		return analysis{[]analysisGap{}, []string{}}
+		return analysis{[]analysisGap{}, []note{}}
 	}
 	b.cast["builder"] = func(dir, request string) any {
 		see(dir, map[string]bool{b.Feature.Folder() + "/red/T-01.log": false, b.Feature.Folder() + "/plan.md": true, "specs/000-old/spec.md": false})
@@ -112,7 +112,7 @@ func TestProjectThatAlreadyFails(t *testing.T) {
 }
 
 func gap(where string) analysis {
-	return analysis{[]analysisGap{{where, "AC-01", "proves nothing", "prove it"}}, []string{}}
+	return analysis{[]analysisGap{{where, "AC-01", "proves nothing", "prove it"}}, []note{}}
 }
 
 func TestAnalysisSendsTheWorkBack(t *testing.T) {
@@ -130,7 +130,7 @@ func TestAnalysisSendsTheWorkBack(t *testing.T) {
 	}
 	b.cast["goldfish-analyze"] = func(string, string) any {
 		calls["reader"]++
-		return map[int]analysis{1: gap("plan"), 2: gap("tests"), 3: {[]analysisGap{}, []string{}}}[calls["reader"]]
+		return map[int]analysis{1: gap("plan"), 2: gap("tests"), 3: {[]analysisGap{}, []note{}}}[calls["reader"]]
 	}
 	b.wantStop(b.Run(t.Context()), "proves nothing", "approve")
 	b.answers("no", "a better test", "")

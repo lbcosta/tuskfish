@@ -74,7 +74,7 @@ func (f *Flow) approveSites(ctx context.Context, open []plan.Site) error {
 	var yes, no []string
 	for _, s := range open {
 		f.say("%s: %s", s.Host, oneLine(s.Why))
-		ok, err := f.Ask.Yes("Allow https://" + s.Host + "?")
+		ok, err := f.Ask.Sure("Allow https://" + s.Host + "?")
 		if err != nil {
 			return err
 		}

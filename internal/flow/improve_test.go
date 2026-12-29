@@ -288,4 +288,7 @@ func TestTheReviewersSeeTheApprovedDiagrams(t *testing.T) {
 	if !saw["goldfish-analyze"] || !saw["goldfish-converge"] {
 		t.Error("each reviewer must see the diagrams:", saw)
 	}
+	if pr := b.sent("POST /repos/someone/app/pulls"); !strings.Contains(pr, "[Expected by the spec](") {
+		t.Error("the pull request must link the diagrams:", pr)
+	}
 }

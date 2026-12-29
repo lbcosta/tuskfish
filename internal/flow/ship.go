@@ -139,7 +139,7 @@ func (f *Flow) body(ctx context.Context, s spec.Spec, r checks.Results) (string,
 		_, _ = fmt.Fprintf(&b, "| %s | %s | %s |\n", st.Name, cell(strings.TrimSuffix(st.Result+": "+st.Why, ": ")), cell(strings.Join(st.Notes, "<br>")))
 	}
 	_, _ = fmt.Fprintf(&b, "\n## Size\n\n%d lines of code, without tests. The project's limit is %d.\n", lines, f.Config.PR.MaxLines)
-	b.WriteString("\n## Diagrams\n\nNo diagram: drawings come in the 2nd delivery of tuskfish.\n")
+	b.WriteString("\n## Diagrams\n\n" + f.diagrams() + "\n")
 	_, _ = fmt.Fprintf(&b, "\nDocuments of the feature: [spec](%s), [plan](%s), [tasks](%s).\n", f.link("spec.md"), f.link("plan.md"), f.link("tasks.md"))
 	return b.String(), nil
 }
@@ -163,6 +163,15 @@ func (f *Flow) hardToUndo(ctx context.Context) (string, error) {
 	}
 	return "> [!WARNING]\n> **This merge is hard to undo.** Look at these points before you merge. The feature:\n>\n> " +
 		strings.ReplaceAll(strings.TrimSpace(bullets(reasons)), "\n", "\n> ") + "\n\n", nil
+}
+
+// diagrams points to what was approved with the spec. The ones drawn from the
+// code come in the 2nd delivery.
+func (f *Flow) diagrams() string {
+	if _, err := workspace.Read(f.Feature.Tree, f.Feature.Folder()+"/diagrams.md"); err != nil {
+		return "The spec asked for no diagram."
+	}
+	return fmt.Sprintf("[Expected by the spec](%s). tuskfish does not draw what the code really does yet.", f.link("diagrams.md"))
 }
 
 func (f *Flow) link(name string) string {

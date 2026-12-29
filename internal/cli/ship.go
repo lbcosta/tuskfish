@@ -1,0 +1,90 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/lbcosta/tuskfish/internal/checks"
+	"github.com/lbcosta/tuskfish/internal/config"
+	"github.com/lbcosta/tuskfish/internal/flow"
+	"github.com/lbcosta/tuskfish/internal/github"
+	"github.com/lbcosta/tuskfish/internal/gitx"
+	"github.com/lbcosta/tuskfish/internal/login"
+)
+
+func (c *CLI) loginGitHub(ctx context.Context, store login.Store) error {
+	repo, err := gitx.Open(ctx, ".")
+	if err != nil {
+		return err
+	}
+	owner, name, err := repo.GitHub(ctx)
+	if err != nil {
+		return err
+	}
+	c.say(`Use the agents' account, which is not yours. It must be a collaborator of %s/%s.
+1. Log in to GitHub with the agents' account.
+2. Open https://github.com/settings/tokens/new?scopes=repo&description=tuskfish
+3. Leave only the "repo" permission checked, without "workflow", and create the token.
+`, owner, name)
+	token, err := c.secret("\nPaste the token here. It does not show on the screen.")
+	if err != nil {
+		return err
+	}
+	client := github.Client{Token: strings.TrimSpace(token), Owner: owner, Name: name}
+	account, err := client.Agent(ctx, owner)
+	if err != nil {
+		return err
+	}
+	if err := store.SaveGitHub(client.Token); err != nil {
+		return err
+	}
+	c.say("Token of the account %s stored.\n", account)
+	return nil
+}
+
+func (c *CLI) status(ctx context.Context, args []string) error {
+	id, err := one(args, "status")
+	if err != nil {
+		return err
+	}
+	return c.withFlow(ctx, id, func(f *flow.Flow) error { return f.Status(ctx) })
+}
+
+// run leads the feature on. When it stops, the reason stays in the feature and
+// the maintainer gets a notice.
+func (c *CLI) run(ctx context.Context, args []string) error {
+	id, err := one(args, "run")
+	if err != nil {
+		return err
+	}
+	return c.withFlow(ctx, id, func(f *flow.Flow) error {
+		err := f.Run(ctx)
+		f.Feature.Stopped = ""
+		if err != nil {
+			f.Feature.Stopped = err.Error()
+		}
+		if e := f.Feature.Save(); e != nil {
+			return errors.Join(err, e)
+		}
+		if err == nil || ctx.Err() != nil {
+			return err
+		}
+		if e := f.Report(ctx, err); e != nil {
+			c.say("Could not notify through GitHub: %v\n", e)
+		}
+		return err
+	})
+}
+
+func (c *CLI) ci(ctx context.Context, _ []string) error {
+	repo, err := gitx.Open(ctx, ".")
+	if err != nil {
+		return err
+	}
+	dirs, err := config.UserDirs()
+	if err != nil {
+		return err
+	}
+	return flow.CI{Repo: repo, Out: c.Out, Checks: checks.Checker{Containers: c.Docker, Modules: checks.ModulesDir(dirs.Cache, "ci")}}.Run(ctx)
+}

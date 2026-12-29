@@ -51,7 +51,7 @@ type Decl struct{ File, Name string }
 const maxSize = 1 << 20
 
 var (
-	acceptance = regexp.MustCompile(`^acceptance_\d{3}_test\.go$`)
+	acceptance = regexp.MustCompile(`^acceptance_\d{3}(_gap\d+)?_test\.go$`)
 	settings   = regexp.MustCompile(`^(\.golangci\.|\.semgrep|\.gitleaks|\.gitattributes$|\.gitmodules$|go\.work)`)
 	silencer   = regexp.MustCompile(`(?i)//\s*nolint|#nosec|nosemgrep|gitleaks:allow|//\s*lint:|^\s*//line |/\*line |//\s*Code generated .* DO NOT EDIT|//go:build|// \+build`)
 )
@@ -59,6 +59,11 @@ var (
 // AcceptanceFile is the name of the file, in each package, with a feature's
 // acceptance tests.
 func AcceptanceFile(feature string) string { return "acceptance_" + feature + "_test.go" }
+
+// GapFile is the file with the test of a gap that the last reader found.
+func GapFile(feature string, n int) string {
+	return fmt.Sprintf("acceptance_%s_gap%d_test.go", feature, n)
+}
 
 // IsAcceptance says whether a file holds acceptance tests of any feature.
 func IsAcceptance(file string) bool { return acceptance.MatchString(path.Base(file)) }
@@ -72,7 +77,7 @@ func Check(ctx context.Context, w Work) (Report, error) {
 	var r Report
 	for _, c := range changes {
 		r.Changed = append(r.Changed, c.Path)
-		if under(c.Path, w.Sensitive) {
+		if Under(c.Path, w.Sensitive) {
 			r.Sensitive = append(r.Sensitive, c.Path)
 		}
 		if why := forbidden(c); why != "" {
@@ -86,8 +91,8 @@ func Check(ctx context.Context, w Work) (Report, error) {
 	return r, nil
 }
 
-// under says whether file is one of paths or sits inside one of them.
-func under(file string, paths []string) bool {
+// Under says whether file is one of paths or sits inside one of them.
+func Under(file string, paths []string) bool {
 	return slices.ContainsFunc(paths, func(p string) bool {
 		p = strings.ToLower(strings.TrimSuffix(p, "/"))
 		f := strings.ToLower(file)
@@ -101,7 +106,7 @@ func forbidden(c gitx.Change) string {
 	switch {
 	case controls(c.Path):
 		return "this file controls how agents work or how the work is judged. Undo the change"
-	case under(c.Path, []string{"AGENTS.md", "constitution.md", "specs", "docs"}):
+	case Under(c.Path, []string{"AGENTS.md", "constitution.md", "specs", "docs"}):
 		return "only the maintainer or tuskfish changes this file. Undo the change"
 	case base == "go.mod" || base == "go.sum":
 		return "tuskfish adds the packages that the approved plan lists. Undo the change and use what is there"
@@ -112,7 +117,7 @@ func forbidden(c gitx.Change) string {
 }
 
 func controls(file string) bool {
-	return under(file, sandbox.Protected) || settings.MatchString(strings.ToLower(path.Base(file))) || len(repoguard.Misplaced([]string{file})) > 0
+	return Under(file, sandbox.Protected) || settings.MatchString(strings.ToLower(path.Base(file))) || len(repoguard.Misplaced([]string{file})) > 0
 }
 
 func (w Work) file(ctx context.Context, c gitx.Change, r *Report) error {
@@ -180,7 +185,7 @@ func (w Work) builder(c change, r *Report) {
 }
 
 func (w Work) tester(c change, r *Report) {
-	mine := path.Base(c.path) == AcceptanceFile(w.Feature)
+	mine := IsAcceptance(c.path) && strings.HasPrefix(path.Base(c.path), "acceptance_"+w.Feature+"_")
 	switch {
 	case fixture(c.path) && c.status == 'A':
 	case fixture(c.path):
@@ -236,4 +241,14 @@ func changedDecls(c change) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// Silences says whether a text has a comment that hides code from a check.
+func Silences(text string) bool {
+	for l := range strings.Lines(text) {
+		if silencer.MatchString(l) {
+			return true
+		}
+	}
+	return false
 }

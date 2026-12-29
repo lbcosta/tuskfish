@@ -10,11 +10,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/lbcosta/tuskfish/internal/config"
+	"github.com/lbcosta/tuskfish/internal/flow"
+	"github.com/lbcosta/tuskfish/internal/github"
 	"github.com/lbcosta/tuskfish/internal/gitx"
 	"github.com/lbcosta/tuskfish/internal/login"
 	"github.com/lbcosta/tuskfish/internal/sandbox"
@@ -46,7 +49,7 @@ func (d Doctor) Run(ctx context.Context) error {
 			if !l.OK {
 				word, ok = "FAILED", false
 			}
-			_, _ = fmt.Fprintf(d.Out, "%s  %s\n", word, l.Text)
+			_, _ = fmt.Fprintf(d.Out, "%s  %s\n", word, strings.ReplaceAll(l.Text, "\n", "\n        "))
 		}
 	}
 	show(d.project(ctx))
@@ -67,7 +70,7 @@ func result(err error, good string) Line {
 func (d Doctor) project(ctx context.Context) []Line {
 	_, _, gh := d.Repo.GitHub(ctx)
 	lines := []Line{
-		result(gh, "the project is on GitHub"),
+		result(help(gh, "Create the repository in https://github.com/new and run: git remote add origin ADDRESS"), "the project is on GitHub"),
 		result(NoClaudeFile(d.Repo.Dir), "no CLAUDE.md takes the place of AGENTS.md"),
 		result(MemoryOff(d.Repo.Dir), "Claude's automatic memory is off"),
 		result(exists(d.Repo.Dir, "constitution.md", "the constitution interview"), "the constitution exists"),
@@ -84,7 +87,85 @@ func (d Doctor) project(ctx context.Context) []Line {
 	if err == nil {
 		err = AgentsSize(d.Repo.Dir, strings.Fields(files), c.Context.MaxLines)
 	}
-	return append(lines, result(err, "AGENTS.md is within the line limit"))
+	lines = append(lines, result(err, "AGENTS.md is within the line limit"))
+	lines = append(lines, result(CIPinned(d.Repo.Dir), "the CI uses a fixed version of tuskfish"))
+	return append(lines, d.github(ctx, c.Maintainer)...)
+}
+
+// CIPinned fails unless the project's workflow installs one exact tuskfish.
+func CIPinned(root string) error {
+	b, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "tuskfish.yml"))
+	if err != nil {
+		return errors.New(".github/workflows/tuskfish.yml is missing. Run: tuskfish init")
+	}
+	if !regexp.MustCompile(`tuskfish/cmd/tuskfish@[0-9a-f]{12,40}\s`).Match(b) {
+		return help(errors.New(".github/workflows/tuskfish.yml needs the number of a tuskfish commit after the @"), "Copy the number of the newest one from https://github.com/lbcosta/tuskfish/commits/main")
+	}
+	return nil
+}
+
+func (d Doctor) github(ctx context.Context, maintainer string) []Line {
+	owner, name, err := d.Repo.GitHub(ctx)
+	if err != nil {
+		return nil // already in the list
+	}
+	token, err := d.Logins.GitHub()
+	if err != nil {
+		return []Line{result(help(err, tokenHelp(owner, name)), "")}
+	}
+	client := github.Client{Token: token, Owner: owner, Name: name}
+	account, err := client.Agent(ctx, maintainer)
+	lines := []Line{result(help(err, tokenHelp(owner, name)+"\nTo invite the agents' account: https://github.com/"+owner+"/"+name+"/settings/access"), "GitHub token of the account "+account+", which is not yours")}
+	if err != nil {
+		return lines
+	}
+	required, err := client.Required(ctx)
+	if err != nil {
+		return append(lines, result(err, ""))
+	}
+	approvals, err := client.Approvals(ctx)
+	if err == nil {
+		err = help(Protected(required, approvals), protectionHelp(owner, name))
+	}
+	return append(lines, result(err, "main only accepts PRs with your approval, the CI and the seal of Verify"))
+}
+
+// help adds to a failure where to solve it and what to do there.
+func help(err error, how string) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%w\n%s", err, how)
+}
+
+func tokenHelp(owner, name string) string {
+	// GitHub does not let a fine-grained token write to a project where the
+	// account is only a collaborator.
+	return "Signed in to the agents' account, open https://github.com/settings/tokens/new\n" +
+		"- It must be a classic token, and the account must have access to no other project than " + owner + "/" + name + "\n" +
+		"- Scopes: public_repo if the project is public, or repo if it is private\n" +
+		"Then run: tuskfish login github"
+}
+
+func protectionHelp(owner, name string) string {
+	return "Open https://github.com/" + owner + "/" + name + "/settings/branches and edit the rule of main, or add one\n" +
+		"- Require a pull request before merging, with Require approvals set to 1\n" +
+		"- Require status checks to pass before merging: " + flow.Job + " and " + github.Seal + "\n" +
+		"- Do not allow bypassing the above settings"
+}
+
+// Protected fails if a merge could happen without the maintainer's approval,
+// without the CI or without the seal.
+func Protected(required []string, approvals int) error {
+	if approvals < 1 {
+		return errors.New("main accepts a merge that nobody approved")
+	}
+	for _, want := range []string{flow.Job, github.Seal} {
+		if !slices.Contains(required, want) {
+			return fmt.Errorf("the protection of main does not require %q", want)
+		}
+	}
+	return nil
 }
 
 func exists(root, name, how string) error {

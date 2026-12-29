@@ -79,7 +79,33 @@ type State struct {
 	Paths     []string `json:"paths,omitempty"`      // sensitive files the maintainer allowed
 	NoPaths   []string `json:"no_paths,omitempty"`   // sensitive files the maintainer refused
 	Lines     int      `json:"lines,omitempty"`      // code lines the maintainer accepted above the limit
+
+	Verified    string  `json:"verified,omitempty"` // commit that passed Verify
+	Stages      []Stage `json:"stages,omitempty"`   // the last Verify, step by step
+	VerifyLoops int     `json:"verify_loops,omitempty"`
+	GapTests    int     `json:"gap_tests,omitempty"` // tests written for gaps, to number the files
+
+	Shipped string `json:"shipped,omitempty"` // commit sent and sealed
+	Stopped string `json:"stopped,omitempty"` // why the last run ended early
+	PR      int    `json:"pr,omitempty"`
+	Issue   int    `json:"issue,omitempty"`
 }
+
+// Stage is one step of Verify and what it found.
+type Stage struct {
+	Name    string   `json:"name"`
+	Result  string   `json:"result"`
+	Why     string   `json:"why,omitempty"`   // for a stage that did not run
+	Notes   []string `json:"notes,omitempty"` // for the maintainer; they did not stop the feature
+	Seconds int      `json:"seconds"`
+}
+
+// Results of a stage.
+const (
+	Passed  = "passed"
+	Failed  = "failed"
+	Skipped = "did not run"
+)
 
 // Edited is an earlier test that the tests agent changed. It may fail until
 // the feature is ready, and the pull request lists it.

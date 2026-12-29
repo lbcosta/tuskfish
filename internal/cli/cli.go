@@ -23,14 +23,18 @@ const usageText = `tuskfish: takes a feature from the request to the pull reques
   tuskfish init            creates the files of tuskfish in the project
   tuskfish login claude    logs in with your Claude subscription
   tuskfish login gemini    logs in with your Gemini account
+  tuskfish login github    stores the GitHub token of the agents' account
   tuskfish doctor          checks the project, the environment and the isolation
 
   tuskfish chat constitution   interview that writes the project's constitution
   tuskfish chat                starts a feature and opens the spec interview
   tuskfish chat 001            goes back to the interview of feature 001
   tuskfish check 001           checks the spec and asks Gemini to read it
-  tuskfish approve 001         approves the spec, the sites to research or the plan
-  tuskfish run 001             moves the feature on, or resumes where it stopped
+  tuskfish approve 001         approves the spec, the sites to research or the plan, and goes on
+  tuskfish run 001             takes the feature to the PR, or resumes where it stopped
+  tuskfish status 001          shows where the feature is and why it stopped
+
+  tuskfish ci                  repeats on GitHub the checks that use no AI
 
 Only for measured features:
   tuskfish chat -meter 07          links the feature to request 07 of the meter
@@ -49,6 +53,7 @@ type command func(*CLI, context.Context, []string) error
 var commands = map[string]command{
 	"init": (*CLI).init, "login": (*CLI).login, "doctor": (*CLI).doctor,
 	"chat": (*CLI).chat, "check": (*CLI).check, "approve": (*CLI).approve, "run": (*CLI).run,
+	"status": (*CLI).status, "ci": (*CLI).ci,
 }
 
 // Run runs one command.
@@ -79,7 +84,7 @@ func (c *CLI) init(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	created, kept, err := scaffold.Write(repo.Dir, scaffold.Project, scaffold.Values{Maintainer: owner})
+	created, kept, err := scaffold.Write(repo.Dir, scaffold.Project, scaffold.Values{Maintainer: owner, Version: pinned()})
 	for _, f := range created {
 		c.say("created  %s\n", f)
 	}
@@ -112,11 +117,14 @@ func logins() (login.Store, error) {
 
 func (c *CLI) login(ctx context.Context, args []string) error {
 	if len(args) != 1 {
-		return errors.New("say which login: tuskfish login claude, or tuskfish login gemini")
+		return errors.New("say which login: tuskfish login claude, gemini or github")
 	}
 	store, err := logins()
 	if err != nil {
 		return err
+	}
+	if args[0] == "github" {
+		return c.loginGitHub(ctx, store)
 	}
 	if err := c.Docker.EnsureNetwork(ctx); err != nil {
 		return err

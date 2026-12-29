@@ -39,16 +39,19 @@ const limit = 10 * time.Minute
 // run starts one tool on a read-only copy of the project. The code is the
 // tool's exit code; an error means the tool did not run.
 func (c Checker) run(ctx context.Context, dir string, stdout io.Writer, command ...string) (code int, stderr string, err error) {
-	image, err := c.Containers.Image(ctx, sandbox.Checks)
-	if err != nil {
+	return c.box(ctx, sandbox.Box{
+		Command: command, Stdout: stdout,
+		Mounts: []sandbox.Mount{{Host: dir, Path: sandbox.Work, ReadOnly: true}, c.ModulesMount()},
+	}, sandbox.Checks)
+}
+
+func (c Checker) box(ctx context.Context, b sandbox.Box, image string) (code int, stderr string, err error) {
+	if b.Image, err = c.Containers.Image(ctx, image); err != nil {
 		return 0, "", err
 	}
 	var msg bytes.Buffer
-	err = c.Containers.Run(ctx, sandbox.Box{
-		Image: image, Net: sandbox.Offline, Timeout: limit, Command: command, Stdout: stdout, Stderr: &msg,
-		Mounts: []sandbox.Mount{{Host: dir, Path: sandbox.Work, ReadOnly: true}, c.ModulesMount()},
-	})
-	return exitCode(err, command[0], msg.String())
+	b.Timeout, b.Stderr = limit, &msg
+	return exitCode(c.Containers.Run(ctx, b), b.Command[0], msg.String())
 }
 
 // exitCode separates what the tool answered from a failure to start it.

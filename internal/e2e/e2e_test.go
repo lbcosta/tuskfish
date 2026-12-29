@@ -81,7 +81,8 @@ func TestFeature(t *testing.T) {
 
 	run := &flow.Flow{
 		Feature: f, Config: cfg, Out: t.Output(), Ask: ask.New(strings.NewReader(strings.Repeat("yes\n", 5)), t.Output()),
-		Checks: checks.Checker{Containers: sandbox.Docker{Log: t.Output()}, Modules: filepath.Join(top, "modules")},
+		Checks: checks.Checker{Containers: tools{sandbox.Docker{Log: t.Output()}}, Modules: filepath.Join(top, "modules")},
+		GitHub: hub(t, top),
 		Agents: &agent.Runner{Containers: host{Docker: sandbox.Docker{Log: t.Output()}, stand: "claude-haiku-5-5"}, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record},
 	}
 	if err := run.Check(ctx, false); err != nil {

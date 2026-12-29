@@ -16,6 +16,7 @@ import (
 	"github.com/lbcosta/tuskfish/internal/checks"
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/feature"
+	"github.com/lbcosta/tuskfish/internal/github"
 	"github.com/lbcosta/tuskfish/internal/spec"
 	"github.com/lbcosta/tuskfish/internal/workspace"
 	"github.com/lbcosta/tuskfish/templates"
@@ -27,6 +28,7 @@ type Flow struct {
 	Config  config.Config
 	Agents  *agent.Runner
 	Checks  checks.Checker
+	GitHub  github.Client
 	Ask     *ask.Terminal
 	Out     io.Writer
 	Version string // of tuskfish, for the telemetry

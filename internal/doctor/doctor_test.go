@@ -11,6 +11,23 @@ import (
 	"github.com/lbcosta/tuskfish/internal/sandbox"
 )
 
+func TestMainNeedsApprovalAndChecks(t *testing.T) {
+	all := []string{"tuskfish", "tuskfish/verify"}
+	if err := Protected(all, 1); err != nil {
+		t.Error(err)
+	}
+	for want, err := range map[string]error{
+		"nobody approved": Protected(all, 0), `"tuskfish/verify"`: Protected(all[:1], 1), `"tuskfish"`: Protected(all[1:], 1),
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Error(want, err)
+		}
+	}
+	if help(nil, "x") != nil || !strings.Contains(protectionHelp("o", "n"), "https://github.com/o/n/settings/branches") {
+		t.Error("only a failure gets help, with the project's own page")
+	}
+}
+
 func write(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {

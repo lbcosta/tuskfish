@@ -18,6 +18,9 @@ import (
 
 // Run takes an approved feature as far as it can go.
 func (f *Flow) Run(ctx context.Context) error {
+	if err := f.adopt(ctx); err != nil {
+		return err
+	}
 	if err := f.intact(ctx); err != nil {
 		return err
 	}
@@ -43,7 +46,7 @@ var errAgain = errors.New("an earlier step must run again")
 // already there, so a run can stop anywhere and start again.
 func (f *Flow) steps(ctx context.Context) error {
 	for _, step := range []func(context.Context) error{
-		f.takeNotes, f.clean, f.planStep, f.waitPlan, f.dropNotes, f.modules, f.acceptance, f.analyze, f.build, f.size,
+		f.takeNotes, f.clean, f.planStep, f.waitPlan, f.dropNotes, f.update, f.modules, f.acceptance, f.analyze, f.build, f.size, f.update, f.modules, f.verify, f.ship,
 	} {
 		if err := step(ctx); err != nil {
 			return err

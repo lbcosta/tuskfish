@@ -16,6 +16,7 @@ import (
 // Values fill the templates.
 type Values struct {
 	Maintainer  string // project files
+	Version     string // of tuskfish, for the project's CI
 	ID          string // plugin
 	MaxCriteria int    // plugin
 }

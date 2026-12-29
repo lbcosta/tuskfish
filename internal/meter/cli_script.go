@@ -187,7 +187,7 @@ func (c *CLI) contain(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_ = exec.CommandContext(ctx, "docker", "rm", "--force", sandbox.Collector).Run() // it may not exist
+	_ = exec.CommandContext(ctx, "docker", "rm", "--force", "--volumes", sandbox.Collector).Run() // it may not exist
 	_, err = run(ctx, nil, "docker", "run", "--detach", "--name", sandbox.Collector, "--network", sandbox.AgentsNetwork,
 		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
 		"--mount", "type=bind,source="+self+",target=/meter,readonly", "--mount", "type=bind,source="+c.Dir+",target=/data",

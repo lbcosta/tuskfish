@@ -196,6 +196,9 @@ func (r *Runner) execute(ctx context.Context, b sandbox.Box, step string, out *O
 	if err := errors.Join(ctx.Err(), log.Close()); err != nil {
 		return nil, nil, err
 	}
+	if errors.Is(failure, sandbox.ErrDocker) {
+		return nil, nil, fmt.Errorf("%w: %s", failure, short(msg.String()))
+	}
 	if failure != nil && !errors.Is(failure, sandbox.ErrTimeout) {
 		failure = fmt.Errorf("the agent's program ended with an error (%w): %s", failure, short(msg.String()))
 	}

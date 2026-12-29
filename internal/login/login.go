@@ -72,6 +72,16 @@ func (s Store) Gemini() (string, error) {
 	return dir, nil
 }
 
+// CopyGemini puts a copy of that folder in a home folder, so that a session
+// never writes in the original.
+func (s Store) CopyGemini(home string) error {
+	from, err := s.Gemini()
+	if err != nil {
+		return err
+	}
+	return os.CopyFS(filepath.Join(home, ".gemini"), os.DirFS(from))
+}
+
 func (s Store) github() string { return filepath.Join(s.Dir, "github-token") }
 
 // SaveGitHub stores the key of the agents' GitHub account.

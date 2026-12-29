@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -31,6 +32,13 @@ type actors map[string]func(dir, request string) any
 func (actors) Image(_ context.Context, name string) (string, error) { return name, nil }
 func (actors) EnsureNetwork(context.Context) error                  { return nil }
 func (a actors) Run(ctx context.Context, b sandbox.Box) error {
+	seen := map[string]bool{}
+	for _, m := range b.Mounts {
+		if seen[m.Path] {
+			return fmt.Errorf("docker refuses to mount %s twice", m.Path)
+		}
+		seen[m.Path] = true
+	}
 	if b.Image == sandbox.Checks || b.Image == sandbox.Semgrep {
 		return a.tool(ctx, b)
 	}

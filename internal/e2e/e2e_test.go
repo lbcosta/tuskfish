@@ -34,6 +34,22 @@ func must(t *testing.T, err error) {
 	}
 }
 
+// agents are the ones of this computer or, with E2E_GEMINI set to the name of a
+// Gemini model, the real ones: in containers, with the logins of tuskfish.
+func agents(t *testing.T, top string) (agent.Containers, login.Store, string) {
+	t.Helper()
+	docker := sandbox.Docker{Log: t.Output()}
+	if model := os.Getenv("E2E_GEMINI"); model != "" {
+		dirs, err := config.UserDirs()
+		must(t, err)
+		return docker, login.Store{Dir: dirs.Logins}, model
+	}
+	logins := login.Store{Dir: filepath.Join(top, "logins")}
+	must(t, logins.SaveClaude("sk-ant-"+"oat01-"+strings.Repeat("a", 30))) // the host's own login is used
+	must(t, workspace.Write(top, "logins/gemini-home/.gemini/login", "x"))
+	return host{Docker: docker, stand: "claude-haiku-5-5"}, logins, "choose-one"
+}
+
 // TestFeature takes one small feature as far as the flow goes. Set E2E_DIR to
 // keep the project and the logs.
 func TestFeature(t *testing.T) {
@@ -56,7 +72,8 @@ func TestFeature(t *testing.T) {
 	must(t, err)
 	settings, err := workspace.Read(origin.Dir, config.File)
 	must(t, err)
-	settings = strings.NewReplacer("claude-opus-5-6, effort: high", "claude-sonnet-5-6, effort: medium").Replace(settings)
+	containers, logins, gemini := agents(t, top)
+	settings = strings.NewReplacer("choose-one", gemini, "claude-opus-5-6, effort: high", "claude-sonnet-5-6, effort: medium").Replace(settings)
 	must(t, workspace.Write(origin.Dir, config.File, settings))
 	_, err = origin.Git(ctx, "init", "-q", "-b", "main")
 	must(t, err)
@@ -71,9 +88,6 @@ func TestFeature(t *testing.T) {
 	must(t, err)
 	cfg, err := config.Load(filepath.Join(f.Tree, config.File))
 	must(t, err)
-	logins := login.Store{Dir: filepath.Join(top, "logins")}
-	must(t, logins.SaveClaude("sk-ant-"+"oat01-"+strings.Repeat("a", 30))) // the host's own login is used
-	must(t, workspace.Write(top, "logins/gemini-home/.gemini/login", "x"))
 	spec, err := sample.ReadFile("sample/spec.md")
 	must(t, err)
 	must(t, workspace.Write(f.Tree, f.Spec(), string(spec)))
@@ -83,7 +97,7 @@ func TestFeature(t *testing.T) {
 		Feature: f, Config: cfg, Out: t.Output(), Ask: ask.New(strings.NewReader(strings.Repeat("yes\n", 5)), t.Output()),
 		Checks: checks.Checker{Containers: tools{sandbox.Docker{Log: t.Output()}}, Modules: filepath.Join(top, "modules")},
 		GitHub: hub(t, top),
-		Agents: &agent.Runner{Containers: host{Docker: sandbox.Docker{Log: t.Output()}, stand: "claude-haiku-5-5"}, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record},
+		Agents: &agent.Runner{Containers: containers, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record},
 	}
 	if err := run.Check(ctx, false); err != nil {
 		t.Log("the reader found gaps; going on without it:", err)

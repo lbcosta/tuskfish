@@ -166,7 +166,7 @@ type Instance struct {
 func (i *Instance) Close() {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	_, _ = run(ctx, nil, "docker", "rm", "-f", i.container)
+	_, _ = run(ctx, nil, "docker", "rm", "-f", "-v", i.container)
 	_, _ = run(ctx, nil, "docker", "network", "rm", i.network)
 	_ = os.RemoveAll(i.data)
 }

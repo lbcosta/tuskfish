@@ -77,7 +77,7 @@ func (c *CLI) chat(ctx context.Context, args []string) error {
 		return err
 	}
 	if fs.Arg(0) == "constitution" {
-		return c.constitution(ctx, repo)
+		return c.constitution(ctx, repo, flow.Draft{Dir: filepath.Join(store.Dir, "constitution")})
 	}
 	f, err := c.pick(ctx, store, fs.Arg(0), *meter)
 	if err != nil {
@@ -144,32 +144,63 @@ func (c *CLI) collecting(ctx context.Context, meter string) error {
 	return nil
 }
 
-func (c *CLI) constitution(ctx context.Context, repo gitx.Repo) error {
+func (c *CLI) constitution(ctx context.Context, repo gitx.Repo, d flow.Draft) error {
 	i, err := c.interview(ctx, repo.Dir, "")
 	if err != nil {
 		return err
 	}
-	dir, changed, remove, err := i.Constitution(ctx, repo)
+	if err := c.goBack(d); err != nil {
+		return err
+	}
+	c.say("The interview writes in a copy of the project. To read the text while it is open:\n%s\n\n", filepath.Join(d.Work(), "constitution.md"))
+	changed, err := i.Constitution(ctx, repo, d)
+	if err != nil && d.Exists() {
+		return fmt.Errorf("%w\n%s", err, unfinished)
+	}
 	if err != nil {
 		return err
 	}
-	defer remove()
+	return c.settle(repo.Dir, d, changed)
+}
+
+const unfinished = "The conversation is kept. To go back to it: tuskfish chat constitution"
+
+// goBack asks what to do with an interview that did not end in an approval.
+func (c *CLI) goBack(d flow.Draft) error {
+	if !d.Exists() {
+		return nil
+	}
+	i, err := c.Ask.Choice("There is an interview of the constitution that you did not approve.", "go back to it", "delete it and start again")
+	if err != nil || i == 0 {
+		return err
+	}
+	return d.Discard()
+}
+
+// settle takes the text to the project if the maintainer approves it, and
+// keeps the draft otherwise.
+func (c *CLI) settle(dir string, d flow.Draft, changed []string) error {
 	if len(changed) == 0 {
-		c.say("Nothing changed in the constitution.\n")
+		c.say("Nothing changed in the constitution. %s\n", unfinished)
 		return nil
 	}
 	texts := map[string]string{}
 	for _, f := range changed {
-		if texts[f], err = workspace.Read(dir, f); err != nil {
+		text, err := workspace.Read(d.Work(), f)
+		if err != nil {
 			return err
 		}
-		c.say("\n----- %s -----\n%s\n", f, texts[f])
+		texts[f] = text
+		c.say("\n----- %s -----\n%s\n", f, text)
 	}
 	yes, err := c.Ask.Yes("Do you approve the text above?")
 	if err != nil || !yes {
-		return errors.Join(err, errors.New("nothing was saved"))
+		return errors.Join(err, errors.New("nothing went to the project. "+unfinished))
 	}
-	return c.keep(repo.Dir, texts)
+	if err := c.keep(dir, texts); err != nil {
+		return err
+	}
+	return d.Discard()
 }
 
 func (c *CLI) keep(dir string, texts map[string]string) error {

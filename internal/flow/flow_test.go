@@ -376,6 +376,31 @@ func TestForeignChangesStopTheRun(t *testing.T) {
 	b.wantStop(b.Run(t.Context()), "did not make", "run")
 }
 
+func TestDraftOfTheConstitution(t *testing.T) {
+	b := newBench(t)
+	d := Draft{Dir: filepath.Join(t.TempDir(), "constitution")}
+	repo := b.Feature.Repo()
+	args, err := d.begin(t.Context(), repo)
+	if err != nil || args[0] != "/tuskfish:constitution" {
+		t.Fatal(args, err)
+	}
+	must(t, workspace.Write(d.Work(), "constitution.md", "draft"))
+	must(t, workspace.Write(d.home(), ".claude/projects/work/one.jsonl", "{}"))
+	if args, err = d.begin(t.Context(), repo); err != nil || args[0] != "--continue" {
+		t.Error(args, err)
+	}
+	if text, _ := workspace.Read(d.Work(), "constitution.md"); text != "draft" {
+		t.Error("going back must keep the text:", text)
+	}
+	must(t, d.Discard())
+	if _, err = d.begin(t.Context(), repo); err != nil {
+		t.Error(err)
+	}
+	if text, _ := workspace.Read(d.Work(), "constitution.md"); text != "Be simple.\n" {
+		t.Error("a new interview starts from the project:", text)
+	}
+}
+
 func TestConstitutionKeepsOnlyItsFiles(t *testing.T) {
 	before, after := t.TempDir(), t.TempDir()
 	if _, err := constitutionFiles(before, after); err == nil {

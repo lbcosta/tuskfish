@@ -15,7 +15,7 @@ The agents' account must not be yours: GitHub does not let anyone approve their 
 ## In a project
 
 1. `tuskfish init` writes the settings, the agents and the CI workflow. Pick the Gemini models in `workflow.yaml`.
-2. `tuskfish chat constitution` writes the constitution with you.
+2. `tuskfish chat constitution` writes the constitution with you. The interview works in a copy, and the text reaches the project when you approve it. Until then, the same command goes back to the interview.
 3. In GitHub, protect `main`: require a pull request with one approval, and require the checks `tuskfish` (the CI) and `tuskfish/verify` (the seal that only a finished Verify gives).
 4. `tuskfish doctor` says what is still missing, with the page to open and what to choose there.
 

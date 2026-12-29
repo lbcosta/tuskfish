@@ -163,7 +163,7 @@ func (r geminiResult) fill(s Session, out *Outcome) error {
 
 // geminiActs tells each action once, when it starts: its end repeats it. The
 // program does not show the reasoning of Gemini.
-func geminiActs(line []byte) []string {
+func geminiActs(line []byte) []act {
 	var e struct {
 		Step struct {
 			State string `json:"state"`
@@ -181,9 +181,11 @@ func geminiActs(line []byte) []string {
 	case json.Unmarshal(line, &e) != nil || e.Step.State != "ACTIVE":
 		return nil
 	case e.Step.Text != "":
-		return []string{"writes the answer"}
+		return []act{{text: "writes the answer"}}
 	case e.Step.Type != "tool":
 		return nil
 	}
-	return []string{act(e.Step.Tool, e.Step.Info.Parameters.Path)}
+	a := action(e.Step.Tool, e.Step.Info.Parameters.Path)
+	a.whole = e.Step.Info.Parameters.Path != ""
+	return []act{a}
 }

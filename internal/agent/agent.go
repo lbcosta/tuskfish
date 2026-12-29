@@ -190,7 +190,7 @@ func (r *Runner) box(ctx context.Context, kind agentKind, s Session, home string
 
 // execute returns the session's output and why its program failed, if it did.
 // The error is for what makes the session meaningless, such as a cancellation.
-func (r *Runner) execute(ctx context.Context, b sandbox.Box, step string, acts func([]byte) []string, out *Outcome) (io.Reader, error, error) {
+func (r *Runner) execute(ctx context.Context, b sandbox.Box, step string, acts func([]byte) []act, out *Outcome) (io.Reader, error, error) {
 	var stream, msg bytes.Buffer
 	log, err := r.log(step, out.Session)
 	if err != nil {
@@ -221,7 +221,7 @@ type agentKind struct {
 	image   string
 	prepare func(r *Runner, s Session, id, schema, home string, b *sandbox.Box) error
 	read    func(stream io.Reader, s Session, out *Outcome) error
-	acts    func(line []byte) []string // what the agent did, in plain words
+	acts    func(line []byte) []act // what the agent did, in plain words
 }
 
 func kindOf(agent string) agentKind {

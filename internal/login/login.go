@@ -71,3 +71,25 @@ func (s Store) Gemini() (string, error) {
 	}
 	return dir, nil
 }
+
+func (s Store) github() string { return filepath.Join(s.Dir, "github-token") }
+
+// SaveGitHub stores the key of the agents' GitHub account.
+func (s Store) SaveGitHub(token string) error {
+	if token == "" {
+		return errors.New("the token is empty")
+	}
+	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(s.github(), []byte(token), 0o600)
+}
+
+// GitHub returns that key.
+func (s Store) GitHub() (string, error) {
+	b, err := os.ReadFile(s.github())
+	if errors.Is(err, os.ErrNotExist) {
+		return "", errors.New("the GitHub token is missing. Run: tuskfish login github")
+	}
+	return string(b), err
+}

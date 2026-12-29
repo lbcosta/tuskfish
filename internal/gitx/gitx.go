@@ -202,3 +202,14 @@ func (r Repo) WithFiles(ctx context.Context, tree string, files map[string]strin
 	}
 	return index.Git(ctx, "write-tree")
 }
+
+// Merge brings a commit into the current branch. A conflict undoes everything
+// and is an error.
+func (r Repo) Merge(ctx context.Context, commit, message string) (string, error) {
+	_, err := r.asTuskfish().Git(ctx, "merge", "--quiet", "--no-ff", "--no-gpg-sign", "--no-verify", "--message", message, commit)
+	if err != nil {
+		_, _ = r.Git(ctx, "merge", "--abort")
+		return "", err
+	}
+	return r.Git(ctx, "rev-parse", "HEAD")
+}

@@ -15,10 +15,11 @@ import (
 
 // The images tuskfish builds, one folder each in templates/docker.
 const (
-	Claude = "claude"
-	Gemini = "gemini"
-	Checks = "checks"
-	squid  = "proxy"
+	Claude  = "claude"
+	Gemini  = "gemini"
+	Checks  = "checks"
+	Semgrep = "semgrep"
+	squid   = "proxy"
 )
 
 // Image returns the tag of an image, building it when this version of its

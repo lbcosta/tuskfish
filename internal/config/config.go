@@ -23,7 +23,7 @@ const Unchosen = "choose-one"
 // ignores ours.
 var (
 	ClaudeAgents = []string{"planner", "tester", "builder"}
-	GeminiAgents = []string{"goldfish-spec", "goldfish-analyze", "goldfish-converge"}
+	GeminiAgents = []string{"goldfish-spec", "goldfish-analyze", "goldfish-converge", "goldfish-standards"}
 	efforts      = []string{"low", "medium", "high", "xhigh", "max"}
 )
 

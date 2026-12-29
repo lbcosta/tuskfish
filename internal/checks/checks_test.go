@@ -102,3 +102,29 @@ func TestDirect(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestFreshIgnoresLines(t *testing.T) {
+	a, b := Finding{File: "a.go", Line: 1, Rule: "r", Text: "x"}, Finding{File: "a.go", Line: 9, Rule: "r", Text: "x"}
+	if got := Fresh([]Finding{a}, []Finding{b}); len(got) != 0 {
+		t.Error(got)
+	}
+	if got := Fresh([]Finding{a}, []Finding{a, b}); len(got) != 1 || got[0] != b {
+		t.Error(got)
+	}
+}
+
+func TestVulnerabilities(t *testing.T) {
+	stream := `{"config":{}}
+{"osv":{"id":"GO-1","summary":"Bad parser"}}
+{"osv":{"id":"GO-2","summary":"Unused flaw"}}
+{"finding":{"osv":"GO-1","fixed_version":"v1.2.0","trace":[{"module":"a.b/c","version":"v1.0.0"}]}}
+{"finding":{"osv":"GO-1","fixed_version":"v1.2.0","trace":[{"module":"a.b/c","version":"v1.0.0","function":"Parse"}]}}
+{"finding":{"osv":"GO-2","trace":[{"module":"a.b/d","version":"v1.0.0"}]}}`
+	got, err := vulnerabilities(strings.NewReader(stream))
+	if err != nil || len(got) != 2 || !got[0].Serious || got[1].Serious || got[0].String() != "a.b/c v1.0.0: Bad parser. Fixed in v1.2.0 (GO-1)" {
+		t.Error(got, err)
+	}
+	if _, err := vulnerabilities(strings.NewReader("oops")); err == nil {
+		t.Error("an answer nobody understands is not a clean one")
+	}
+}

@@ -94,8 +94,7 @@ func (f *Flow) gap(id string) string {
 }
 
 func proven(dir string, c feature.Settled) bool {
-	text, err := workspace.Read(dir, c.File)
-	return err == nil && strings.Contains(oneLine(text), oneLine(c.Quote))
+	return quoted(dir, c.File, c.Quote)
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

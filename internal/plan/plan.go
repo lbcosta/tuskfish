@@ -297,6 +297,17 @@ func (p Plan) cycle() []string {
 // NeedsApproval says why the maintainer must approve this plan. An empty list
 // means it goes on by itself.
 func (p Plan) NeedsApproval(allowedMCPs []string) []string {
+	out := p.HardToRevert()
+	for _, m := range p.MCPs {
+		if !slices.Contains(allowedMCPs, m) {
+			out = append(out, "asks for an MCP outside the project's list: "+m)
+		}
+	}
+	return out
+}
+
+// HardToRevert lists what stays behind if the pull request is reverted.
+func (p Plan) HardToRevert() []string {
 	var out []string
 	if strings.TrimSpace(p.DataModel) != "" {
 		out = append(out, "changes the stored data")
@@ -312,11 +323,6 @@ func (p Plan) NeedsApproval(allowedMCPs []string) []string {
 	}
 	for _, k := range p.Packages {
 		out = append(out, "brings a new package: "+k.Path)
-	}
-	for _, m := range p.MCPs {
-		if !slices.Contains(allowedMCPs, m) {
-			out = append(out, "asks for an MCP outside the project's list: "+m)
-		}
 	}
 	return out
 }

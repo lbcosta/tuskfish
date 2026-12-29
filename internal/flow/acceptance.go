@@ -12,6 +12,7 @@ import (
 	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/guard"
 	"github.com/lbcosta/tuskfish/internal/spec"
+	"github.com/lbcosta/tuskfish/internal/workspace"
 )
 
 type testsAnswer struct {
@@ -170,6 +171,35 @@ func earlier(d guard.Decl) feature.Edited {
 	return e
 }
 
+func (f *Flow) redLog(task string) string { return f.Feature.Folder() + "/red/" + task + ".log" }
+
+func redText(entries string) string { return time.Now().Format(time.DateOnly) + "\n\n" + entries }
+
+func redEntry(t checks.Test, r checks.Results) string {
+	return fmt.Sprintf("=== %s\n%s\n", t, r.Log(t))
+}
+
+// failedBefore lists the tests that these logs saw fail.
+func (f *Flow) failedBefore() (map[string]bool, error) {
+	files, err := workspace.List(f.Feature.Tree, f.Feature.Folder()+"/red")
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, name := range files {
+		text, err := workspace.Read(f.Feature.Tree, name)
+		if err != nil {
+			return nil, err
+		}
+		for line := range strings.Lines(text) {
+			if test, ok := strings.CutPrefix(line, "=== "); ok {
+				seen[strings.TrimSpace(test)] = true
+			}
+		}
+	}
+	return seen, nil
+}
+
 // redLogs records how each task's tests fail before its code exists.
 func (f *Flow) redLogs(r checks.Results) map[string]string {
 	files := map[string]string{}
@@ -177,11 +207,11 @@ func (f *Flow) redLogs(r checks.Results) map[string]string {
 		var b strings.Builder
 		for _, t := range r.Failed() {
 			if slices.Contains(task.Covers, f.criterion(t)) {
-				_, _ = fmt.Fprintf(&b, "=== %s\n%s\n", t, r.Log(t))
+				b.WriteString(redEntry(t, r))
 			}
 		}
 		if b.Len() > 0 {
-			files[f.Feature.Folder()+"/red/"+task.ID+".log"] = time.Now().Format(time.DateOnly) + "\n\n" + b.String()
+			files[f.redLog(task.ID)] = redText(b.String())
 		}
 	}
 	return files

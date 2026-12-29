@@ -31,8 +31,8 @@ type actors map[string]func(dir, request string) any
 func (actors) Image(_ context.Context, name string) (string, error) { return name, nil }
 func (actors) EnsureNetwork(context.Context) error                  { return nil }
 func (a actors) Run(ctx context.Context, b sandbox.Box) error {
-	if b.Image == sandbox.Checks {
-		return tool(ctx, b)
+	if b.Image == sandbox.Checks || b.Image == sandbox.Semgrep {
+		return a.tool(ctx, b)
 	}
 	name, request := "", ""
 	for i, arg := range b.Command {
@@ -64,9 +64,13 @@ func (a actors) Run(ctx context.Context, b sandbox.Box) error {
 	return nil
 }
 
-// tool runs the tests on this computer. gitleaks has its own test.
-func tool(ctx context.Context, b sandbox.Box) error {
+// tool runs the tests on this computer. The other tools have their own test,
+// and here they answer what the case needs.
+func (a actors) tool(ctx context.Context, b sandbox.Box) error {
 	if b.Command[0] != "go" {
+		if act := a[b.Command[0]]; act != nil {
+			_, _ = b.Stdout.Write([]byte(act(b.Mounts[0].Host, "").(string)))
+		}
 		return nil
 	}
 	cmd := exec.CommandContext(ctx, "go", b.Command[1:]...)
@@ -76,10 +80,13 @@ func tool(ctx context.Context, b sandbox.Box) error {
 
 type bench struct {
 	*Flow
-	t     *testing.T
-	out   *bytes.Buffer
-	cast  actors
-	store feature.Store
+	pushes gitx.Repo
+	calls  *[]string // to GitHub
+	origin gitx.Repo
+	t      *testing.T
+	out    *bytes.Buffer
+	cast   actors
+	store  feature.Store
 }
 
 const goodSpec = `# Add
@@ -134,13 +141,18 @@ func newBench(t *testing.T) *bench {
 	logins := login.Store{Dir: filepath.Join(top, "logins")}
 	must(t, logins.SaveClaude("sk-ant-"+"oat01-"+strings.Repeat("a", 30)))
 	must(t, workspace.Write(top, "logins/gemini-home/.gemini/login", "x"))
-	b := &bench{t: t, out: &bytes.Buffer{}, cast: actors{}, store: store}
+	b := &bench{origin: origin, t: t, out: &bytes.Buffer{}, cast: actors{}, store: store}
 	b.Flow = &Flow{Feature: f, Config: cfg, Out: b.out, Checks: checks.Checker{Containers: b.cast, Modules: filepath.Join(top, "modules")}, Agents: &agent.Runner{Containers: b.cast, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record}}
 	b.writeSpec(goodSpec)
 	b.cast["goldfish-spec"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Observations: []string{}} }
 	b.cast["planner"] = func(string, string) any { return goodPlan() }
 	b.cast["tester"] = func(dir, _ string) any { b.write(dir, testsFile, goodTests); return testsAnswer{} }
 	b.cast["goldfish-analyze"] = func(string, string) any { return analysis{[]analysisGap{}, []string{}} }
+	b.cast["golangci-lint"] = func(string, string) any { return `{"Issues":[]}` }
+	b.cast["semgrep"] = func(string, string) any { return `{"results":[]}` }
+	b.cast["goldfish-converge"] = func(string, string) any { return divergence{[]codeGap{}, []unasked{}, []string{}} }
+	b.cast["goldfish-standards"] = func(string, string) any { return standards{[]point{}} }
+	b.hub(filepath.Join(top, "hub"))
 	b.cast["builder"] = func(dir, _ string) any {
 		b.write(dir, "app.go", goodCode)
 		return built{Subject: "feat: add numbers.", Report: "Done."}

@@ -20,6 +20,7 @@ import (
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/flow"
+	"github.com/lbcosta/tuskfish/internal/github"
 	"github.com/lbcosta/tuskfish/internal/gitx"
 	"github.com/lbcosta/tuskfish/internal/sandbox"
 	"github.com/lbcosta/tuskfish/internal/workspace"
@@ -32,6 +33,10 @@ func version() string {
 		return "unknown"
 	}
 	rev, dirty := "unknown", ""
+	// `go install` leaves only the version, which ends with the commit.
+	if _, commit, ok := strings.Cut(strings.TrimPrefix(info.Main.Version, "v0.0.0-"), "-"); ok {
+		rev = commit
+	}
 	for _, s := range info.Settings {
 		if s.Key == "vcs.revision" {
 			rev = s.Value[:min(12, len(s.Value))]
@@ -180,7 +185,7 @@ func (c *CLI) keep(dir string, texts map[string]string) error {
 
 // withFlow opens a feature for work and closes it afterwards.
 func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error) error {
-	_, store, err := c.project(ctx)
+	repo, store, err := c.project(ctx)
 	if err != nil {
 		return err
 	}
@@ -203,21 +208,40 @@ func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error
 	if err := c.collecting(ctx, f.Meter); err != nil {
 		return err
 	}
-	keys, err := logins()
+	w, err := c.flow(ctx, repo, store, f, cfg)
 	if err != nil {
 		return err
+	}
+	return do(w)
+}
+
+// flow gathers what the steps need: logins, containers and the GitHub account.
+func (c *CLI) flow(ctx context.Context, repo gitx.Repo, store feature.Store, f *feature.Feature, cfg config.Config) (*flow.Flow, error) {
+	keys, err := logins()
+	if err != nil {
+		return nil, err
+	}
+	token, err := keys.GitHub()
+	if err != nil {
+		return nil, err
 	}
 	dirs, err := config.UserDirs()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	runner := &agent.Runner{
-		Containers: c.Docker, Logins: keys, LogDir: filepath.Join(f.Dir, "sessions"),
-		Env: flow.Telemetry(f.Meter, version()), Record: f.Record,
+	owner, name, err := repo.GitHub(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return do(&flow.Flow{Feature: f, Config: cfg, Agents: runner, Ask: c.Ask,
+	return &flow.Flow{
+		Feature: f, Config: cfg, Ask: c.Ask, Out: c.Out, Version: version(),
+		GitHub: github.Client{Token: token, Owner: owner, Name: name},
 		Checks: checks.Checker{Containers: c.Docker, Modules: checks.ModulesDir(dirs.Cache, filepath.Base(store.Dir))},
-		Out:    c.Out, Version: version()})
+		Agents: &agent.Runner{
+			Containers: c.Docker, Logins: keys, LogDir: filepath.Join(f.Dir, "sessions"),
+			Env: flow.Telemetry(f.Meter, version()), Record: f.Record,
+		},
+	}, nil
 }
 
 func one(args []string, command string) (string, error) {
@@ -239,14 +263,6 @@ func (c *CLI) check(ctx context.Context, args []string) error {
 		return err
 	}
 	return c.withFlow(ctx, id, func(f *flow.Flow) error { return f.Check(ctx, *skip) })
-}
-
-func (c *CLI) run(ctx context.Context, args []string) error {
-	id, err := one(args, "run")
-	if err != nil {
-		return err
-	}
-	return c.withFlow(ctx, id, func(f *flow.Flow) error { return f.Run(ctx) })
 }
 
 func (c *CLI) approve(ctx context.Context, args []string) error {
@@ -285,4 +301,14 @@ func (c *CLI) background(id, log string) error {
 	}
 	c.say("Noted. The work goes on by itself, even with the terminal closed.\nTo follow it: tail -f %s\n", log)
 	return cmd.Process.Release()
+}
+
+// pinned is the version that a project's CI installs. A program built from
+// changes that are not in any commit has none.
+func pinned() string {
+	v := version()
+	if v == "unknown" || strings.Contains(v, "modified") || strings.Contains(v, "dirty") {
+		return config.Unchosen
+	}
+	return v
 }

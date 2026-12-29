@@ -27,6 +27,7 @@ type watcher struct {
 	out   io.Writer
 	acts  func(line []byte) []string
 	said  string // the last thing told
+	mind  int    // tokens of the reasoning in progress, when the agent counts them
 	start time.Time
 	done  chan struct{}
 	gone  sync.WaitGroup
@@ -52,9 +53,12 @@ func (w *watcher) Write(p []byte) (int, error) {
 			return len(p), nil
 		}
 		w.rest = rest
+		if n := thinking(line); n > 0 {
+			w.mind = n
+		}
 		for _, act := range w.acts(line) {
 			if act != w.said {
-				w.said = act
+				w.said, w.mind = act, 0
 				w.say(act)
 			}
 		}
@@ -77,11 +81,31 @@ func (w *watcher) beat(every time.Duration) {
 		case <-tick.C:
 			w.mu.Lock()
 			if time.Since(w.last) >= every {
-				w.say("still working. The last thing seen: " + cmp.Or(w.said, "the session started"))
+				w.say(w.alive())
 			}
 			w.mu.Unlock()
 		}
 	}
+}
+
+func (w *watcher) alive() string {
+	doing := "still working"
+	if w.mind > 0 {
+		doing = fmt.Sprintf("still thinking, about %d tokens so far", w.mind)
+	}
+	return doing + ". The last thing seen: " + cmp.Or(w.said, "the session started")
+}
+
+// thinking reads the counter that Claude sends while it reasons.
+func thinking(line []byte) int {
+	var e struct {
+		Subtype string `json:"subtype"`
+		Tokens  int    `json:"estimated_tokens"`
+	}
+	if json.Unmarshal(line, &e) != nil || e.Subtype != "thinking_tokens" {
+		return 0
+	}
+	return e.Tokens
 }
 
 // stop waits for the last line, so that nothing is written after the session.

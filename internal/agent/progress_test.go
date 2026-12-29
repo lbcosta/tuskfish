@@ -23,8 +23,10 @@ func TestProgress(t *testing.T) {
 			}
 		}
 		time.Sleep(quiet + quiet/2)
+		_, _ = w.Write([]byte(`{"type":"system","subtype":"thinking_tokens","estimated_tokens":900}` + "\n"))
+		time.Sleep(quiet)
 		w.stop()
-		want := "      0s  thinks: The file has no IDs.\n      0s  thinks: I will add them.\n      0s  reads app.go\n      0s  runs go test [2J./...\n     30s  still working. The last thing seen: runs go test [2J./...\n"
+		want := "      0s  thinks: The file has no IDs.\n      0s  thinks: I will add them.\n      0s  reads app.go\n      0s  runs go test [2J./...\n     30s  still working. The last thing seen: runs go test [2J./...\n    1m0s  still thinking, about 900 tokens so far. The last thing seen: runs go test [2J./...\n"
 		if out.String() != want {
 			t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 		}

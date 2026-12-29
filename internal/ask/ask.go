@@ -89,7 +89,7 @@ func (t *Terminal) Choice(question string, options ...string) (int, error) {
 func (t *Terminal) Yes(question string) (bool, error) { return t.confirm(question, "[Y/n]", "y") }
 
 // Sure is Yes where Enter alone must mean no: the yes ignores a warning, gives
-// a permission, deletes something or sends something out of the computer.
+// a permission or deletes something.
 func (t *Terminal) Sure(question string) (bool, error) { return t.confirm(question, "[y/N]", "n") }
 
 // YesOrNo has no default: the answer has to be typed.

@@ -261,7 +261,10 @@ func TestSpecIsCheckedBeforeAnyAgent(t *testing.T) {
 
 func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
 	b := newBench(t)
-	b.cast["goldfish-spec"] = func(dir, _ string) any {
+	b.cast["goldfish-spec"] = func(dir, request string) any {
+		if !strings.Contains(request, "a constraint about what the application does that no acceptance criterion exercises") {
+			t.Error("a promise that no test would check must be a blocker")
+		}
 		for name, want := range map[string]bool{b.Feature.Spec(): true, "app.go": true, "constitution.md": true, "specs/000-old/spec.md": false, ".claude/settings.json": false} {
 			if _, err := workspace.Read(dir, name); (err == nil) != want {
 				t.Errorf("%s in the reviewer's copy: %v", name, err)

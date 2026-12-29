@@ -127,7 +127,7 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 	defer remove()
 	settled, known := f.settled(dir)
 	f.say("Gemini is reading the spec, without having seen the interview...")
-	request := "Review the spec in " + f.Feature.Spec() + ".\n\n" + prompt("blocking.md") + known
+	request := "Review the spec in " + f.Feature.Spec() + ".\n\n" + prompt("blocking.md") + "\n\n" + prompt("constraints.md") + known
 	got, _, err := agent.Ask[specGaps](ctx, f.Agents, f.session("goldfish-spec", "goldfish-spec", dir, request))
 	if err != nil {
 		return err

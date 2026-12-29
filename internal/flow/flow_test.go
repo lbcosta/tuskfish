@@ -243,7 +243,8 @@ func (b *bench) approveSpec() {
 
 func goodPlan() plan.Plan {
 	return plan.Plan{
-		Approach: "One function.", Summary: "One function.",
+		OldVersionReads: "no data change",
+		Approach:        "One function.", Summary: "One function.",
 		Seams:    []plan.Seam{{ID: "SEAM-01", Interface: "func Sum(a, b string) (int, error)", Files: []string{"app.go"}}},
 		Criteria: []plan.Row{{Criterion: "AC-01", Seam: "SEAM-01", DependsOn: []string{}}, {Criterion: "AC-02", Seam: "SEAM-01", DependsOn: []string{}}},
 		Upkeep:   []plan.Upkeep{}, Packages: []plan.Package{}, MCPs: []string{}, TieBreaks: []plan.TieBreak{}, Contracts: []plan.File{}, ADRs: []plan.ADR{},
@@ -348,7 +349,7 @@ func TestPlanThatNeedsTheMaintainer(t *testing.T) {
 	b.approveSpec()
 	b.cast["planner"] = func(_, request string) any {
 		p := goodPlan()
-		p.DataModel = "A table."
+		p.DataModel, p.OldVersionReads = "A table.", "no"
 		if strings.Contains(request, "no database") {
 			p.DataModel, p.ADRs = "", []plan.ADR{{Title: "Keep a file", Content: "Because."}}
 		}

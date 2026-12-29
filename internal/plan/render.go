@@ -11,6 +11,9 @@ import (
 func (p Plan) Files(title, dir string, firstADR int) map[string]string {
 	out := map[string]string{dir + "/plan.md": p.document(title)}
 	if s := strings.TrimSpace(p.DataModel); s != "" {
+		if p.OldVersionReads != "" {
+			s += "\n\nDoes the previous version still open the new data? " + p.OldVersionReads
+		}
 		out[dir+"/data-model.md"] = "# Data model\n\n" + s + "\n"
 	}
 	if s := strings.TrimSpace(p.Research); s != "" {

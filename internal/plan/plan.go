@@ -13,23 +13,25 @@ import (
 
 // Plan is what the plan agent answers.
 type Plan struct {
-	Approach   string     `json:"approach" doc:"Technical approach, in English, as Markdown without a title: what each module gains, how the parts talk to each other and how to test at each seam."`
-	Summary    string     `json:"summary" doc:"In English. Summary for the maintainer, at most 8 short plain lines: what will be built, what data or API changes, what is hard to undo."`
-	Seams      []Seam     `json:"seams" doc:"Points of the code where the tests plug in."`
-	Designs    []Design   `json:"designs" doc:"One entry for each new interface or data structure, with the two designs you compared. Empty if everything already exists."`
-	Notes      []Answer   `json:"notes" doc:"One answer for each technical note of the maintainer in the request. Empty if there is none."`
-	Criteria   []Row      `json:"criteria" doc:"One row per acceptance criterion."`
-	Upkeep     []Upkeep   `json:"upkeep" doc:"Refactors and chores needed before the criteria. Usually empty."`
-	Packages   []Package  `json:"packages" doc:"Packages the project does not use yet. Usually empty."`
-	MCPs       []string   `json:"mcps" doc:"MCP servers the agents would need. Usually empty."`
-	TieBreaks  []TieBreak `json:"tie_breaks" doc:"Choices between two good options, and the tenet that decided each one."`
-	DataModel  string     `json:"data_model" doc:"Entities, fields, relations and migrations, in English, as Markdown. Empty if stored data does not change."`
-	Contracts  []File     `json:"contracts" doc:"API contracts in the API's standard format. Empty if no API changes."`
-	ADRs       []ADR      `json:"adrs" doc:"Only decisions that are hard to undo, that would surprise whoever reads the code, and that had a real alternative. Usually empty."`
-	HardToUndo []string   `json:"hard_to_undo" doc:"In English. Decisions that are hard to undo and have no ADR. Usually empty."`
-	WideChange string     `json:"wide_change" doc:"In English. One mechanical change across the whole code that must reach main in a pull request of its own before this feature. Almost always empty."`
-	Research   string     `json:"research" doc:"What you read on the sites, in English, as Markdown, with the address of the source beside each claim. Empty if you opened no site."`
-	Lookups    []Lookup   `json:"lookups" doc:"Only when the plan depends on a site that the request does not list. Then leave every other field empty. Usually empty."`
+	Approach  string     `json:"approach" doc:"Technical approach, in English, as Markdown without a title: what each module gains, how the parts talk to each other and how to test at each seam."`
+	Summary   string     `json:"summary" doc:"In English. Summary for the maintainer, at most 8 short plain lines: what will be built, what data or API changes, what is hard to undo."`
+	Seams     []Seam     `json:"seams" doc:"Points of the code where the tests plug in."`
+	Designs   []Design   `json:"designs" doc:"One entry for each new interface or data structure, with the two designs you compared. Empty if everything already exists."`
+	Notes     []Answer   `json:"notes" doc:"One answer for each technical note of the maintainer in the request. Empty if there is none."`
+	Criteria  []Row      `json:"criteria" doc:"One row per acceptance criterion."`
+	Upkeep    []Upkeep   `json:"upkeep" doc:"Refactors and chores needed before the criteria. Usually empty."`
+	Packages  []Package  `json:"packages" doc:"Packages the project does not use yet. Usually empty."`
+	MCPs      []string   `json:"mcps" doc:"MCP servers the agents would need. Usually empty."`
+	TieBreaks []TieBreak `json:"tie_breaks" doc:"Choices between two good options, and the tenet that decided each one."`
+	DataModel string     `json:"data_model" doc:"Entities, fields, relations and migrations, in English, as Markdown. Empty if stored data does not change."`
+	// OldVersionReads is empty in plans written before the question.
+	OldVersionReads string   `json:"old_version_reads" enum:"no data change,yes,no,not sure" doc:"After this change writes data, does the version that is in main today still open it without losing anything? Say yes only if you checked the code that reads the data. Say no data change when data_model is empty."`
+	Contracts       []File   `json:"contracts" doc:"API contracts in the API's standard format. Empty if no API changes."`
+	ADRs            []ADR    `json:"adrs" doc:"Only decisions that are hard to undo, that would surprise whoever reads the code, and that had a real alternative. Usually empty."`
+	HardToUndo      []string `json:"hard_to_undo" doc:"In English. Decisions that are hard to undo and have no ADR. Usually empty."`
+	WideChange      string   `json:"wide_change" doc:"In English. One mechanical change across the whole code that must reach main in a pull request of its own before this feature. Almost always empty."`
+	Research        string   `json:"research" doc:"What you read on the sites, in English, as Markdown, with the address of the source beside each claim. Empty if you opened no site."`
+	Lookups         []Lookup `json:"lookups" doc:"Only when the plan depends on a site that the request does not list. Then leave every other field empty. Usually empty."`
 }
 
 // Seam is an interface with its own ID.
@@ -129,7 +131,7 @@ func (p Plan) Problems(g Given) []string {
 	if len(p.Lookups) > 0 {
 		return p.lookupProblems(g)
 	}
-	return slices.Concat(p.textProblems(), p.seamProblems(), p.designProblems(), p.noteProblems(g.Notes), p.tableProblems(g.Spec), p.cycle(), p.researchProblems(g.Sites))
+	return slices.Concat(p.textProblems(), p.dataProblems(), p.seamProblems(), p.designProblems(), p.noteProblems(g.Notes), p.tableProblems(g.Spec), p.cycle(), p.researchProblems(g.Sites))
 }
 
 func (p Plan) lookupProblems(g Given) []string {
@@ -232,6 +234,19 @@ func (p Plan) textProblems() []string {
 	return out
 }
 
+func (p Plan) dataProblems() []string {
+	if p.changesData() && p.OldVersionReads == "no data change" {
+		return []string{"data_model without old_version_reads: say if the previous version still opens the new data"}
+	}
+	return nil
+}
+
+func (p Plan) changesData() bool { return !blank(p.DataModel) }
+
+// OldVersionOpensNewData tells if the plan changes the stored data in a way
+// that the previous version still opens.
+func (p Plan) OldVersionOpensNewData() bool { return p.changesData() && p.OldVersionReads == "yes" }
+
 func (p Plan) seamProblems() []string {
 	var out []string
 	seen := map[string]bool{}
@@ -297,7 +312,8 @@ func (p Plan) cycle() []string {
 // NeedsApproval says why the maintainer must approve this plan. An empty list
 // means it goes on by itself.
 func (p Plan) NeedsApproval(allowedMCPs []string) []string {
-	out := p.HardToRevert()
+	// A change of the stored data needs approval even when a revert is safe.
+	out := p.lasting(p.changesData())
 	for _, m := range p.MCPs {
 		if !slices.Contains(allowedMCPs, m) {
 			out = append(out, "asks for an MCP outside the project's list: "+m)
@@ -308,8 +324,12 @@ func (p Plan) NeedsApproval(allowedMCPs []string) []string {
 
 // HardToRevert lists what stays behind if the pull request is reverted.
 func (p Plan) HardToRevert() []string {
+	return p.lasting(p.changesData() && !p.OldVersionOpensNewData())
+}
+
+func (p Plan) lasting(data bool) []string {
 	var out []string
-	if strings.TrimSpace(p.DataModel) != "" {
+	if data {
 		out = append(out, "changes the stored data")
 	}
 	if len(p.Contracts) > 0 {

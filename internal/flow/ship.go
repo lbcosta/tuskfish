@@ -117,7 +117,7 @@ func (f *Flow) body(ctx context.Context, s spec.Spec, r checks.Results) (string,
 		return "", err
 	}
 	b.WriteString(danger)
-	_, _ = fmt.Fprintf(&b, "%s\n\n**For the user:** %s\n", s.Goal, s.ForUser)
+	b.WriteString(f.opening(s))
 	b.WriteString("\n## Acceptance criteria\n\n| Criterion | Test that proves it | Before the code | Now |\n| --- | --- | --- | --- |\n")
 	b.WriteString(f.criteriaTable(s, r, before))
 	var edited []string
@@ -142,6 +142,15 @@ func (f *Flow) body(ctx context.Context, s spec.Spec, r checks.Results) (string,
 	b.WriteString("\n## Diagrams\n\n" + f.diagrams() + "\n")
 	_, _ = fmt.Fprintf(&b, "\nDocuments of the feature: [spec](%s), [plan](%s), [tasks](%s).\n", f.link("spec.md"), f.link("plan.md"), f.link("tasks.md"))
 	return b.String(), nil
+}
+
+// opening says what the feature is for, and that its data change can be reverted.
+func (f *Flow) opening(s spec.Spec) string {
+	text := fmt.Sprintf("%s\n\n**For the user:** %s\n", s.Goal, s.ForUser)
+	if f.Feature.Plan.OldVersionOpensNewData() {
+		text += "\nChanges the stored data. The previous version still opens it.\n"
+	}
+	return text
 }
 
 // hardToUndo warns when reverting the pull request would not bring everything

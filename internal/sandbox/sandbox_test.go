@@ -50,6 +50,21 @@ func TestTimeoutRemovesTheContainer(t *testing.T) {
 	}
 }
 
+func TestAProtectedPathNamedTwiceIsMountedOnce(t *testing.T) {
+	d, dir := needDocker(t), t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, ".claude"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b := Box{Image: "busybox:1.37", Mounts: Workspace(dir, append([]string{".claude"}, Protected...)), Command: []string{"sh", "-c", "! touch .claude/x"}}
+	if err := d.Run(t.Context(), b); err != nil {
+		t.Error(err)
+	}
+	b.Mounts = append(b.Mounts, b.Mounts[1])
+	if err := d.Run(t.Context(), b); !errors.Is(err, ErrDocker) {
+		t.Error("a refusal of Docker must be told apart:", err)
+	}
+}
+
 func TestExitCodeAndInput(t *testing.T) {
 	d := needDocker(t)
 	var out bytes.Buffer

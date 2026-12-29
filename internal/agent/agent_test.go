@@ -136,6 +136,14 @@ func TestTimeoutIsAnInvalidAnswer(t *testing.T) {
 	}
 }
 
+func TestDockerRefusalStopsAtOnce(t *testing.T) {
+	f := &fake{outputs: []string{""}, err: sandbox.ErrDocker}
+	r, _ := runner(t, f)
+	if _, _, err := Ask[reply](t.Context(), r, claude(t)); !errors.Is(err, sandbox.ErrDocker) || len(f.boxes) != 1 {
+		t.Error(err, len(f.boxes))
+	}
+}
+
 func gemini(t *testing.T) Session {
 	s := claude(t)
 	s.Agent = "goldfish-spec"

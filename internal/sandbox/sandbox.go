@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,6 +38,10 @@ const (
 
 // ErrTimeout means the container was stopped at its time limit.
 var ErrTimeout = errors.New("the session went over the time limit")
+
+// ErrDocker means Docker refused to start the container. Trying again gives the
+// same answer.
+var ErrDocker = errors.New("docker could not start the container")
 
 // Mount shows a host path inside the container.
 type Mount struct {
@@ -70,10 +75,12 @@ var Protected = []string{
 
 // Workspace mounts dir as the project, with the given paths read-only. A path
 // that does not exist cannot be mounted: whoever takes the work out of dir
-// must also refuse one that appeared.
+// must also refuse one that appeared. Docker refuses a repeated mount.
 func Workspace(dir string, readOnly []string) []Mount {
 	m := []Mount{{Host: dir, Path: Work}}
-	for _, p := range readOnly {
+	readOnly = slices.Clone(readOnly)
+	slices.Sort(readOnly)
+	for _, p := range slices.Compact(readOnly) {
 		host := filepath.Join(dir, p)
 		if _, err := os.Lstat(host); err == nil {
 			m = append(m, Mount{Host: host, Path: Work + "/" + p, ReadOnly: true})
@@ -127,6 +134,13 @@ func (d Docker) Run(ctx context.Context, b Box) error {
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	return explain(err)
+}
+
+func explain(err error) error {
+	if e, ok := errors.AsType[*exec.ExitError](err); ok && e.ExitCode() == 125 {
+		return fmt.Errorf("%w: %w", ErrDocker, err)
 	}
 	return err
 }

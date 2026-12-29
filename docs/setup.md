@@ -56,7 +56,7 @@ What a reviewer finds has one of three levels:
 
 The definition that the reviewers receive is in `templates/prompts/notes.md`.
 
-Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "no" where a "yes" ignores a warning, gives a permission, deletes something or sends something to GitHub. What was typed before the question appeared is discarded.
+Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "no" where a "yes" ignores a warning, gives a permission or deletes something. What was typed before the question appeared is discarded.
 
 While something runs, `docker ps --filter name=tuskfish --format "table {{.Names}}\t{{.Status}}"` shows who is working: `tuskfish-interview-...`, `tuskfish-planner-...`, `tuskfish-checks-...`. `tuskfish-proxy` stays: it is the network filter that every agent goes through.
 

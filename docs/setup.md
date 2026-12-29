@@ -32,7 +32,17 @@ The agents' account must not be yours: GitHub does not let anyone approve their 
 
 While an agent works, the terminal shows one line for each thing that Claude does, such as `reads app.go`, with the time since the session started. After a minute of silence it says `still working`: that is usually thinking. The full record of each session stays in `~/.local/state/tuskfish/<owner>-<name>/<feature>/sessions/`.
 
-Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "no" where a "yes" ignores a warning or gives a permission. What was typed before the question appeared is discarded.
+What Gemini finds has one of three levels:
+
+| Level | Meaning | What happens |
+| --- | --- | --- |
+| Gap | Someone could not build or test a criterion without asking | The work stops |
+| Recommended | It would change what is built or tested, and the fix is small | You decide. `tuskfish chat 001` takes it to the interview |
+| Optional | Wording, organization, or a case too rare to matter | Nothing. You can leave it |
+
+The definition that Gemini receives is in `templates/prompts/notes.md`.
+
+Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "no" where a "yes" ignores a warning, gives a permission, deletes something or sends something to GitHub. What was typed before the question appeared is discarded.
 
 While something runs, `docker ps --filter name=tuskfish` shows who is working: `tuskfish-interview-...`, `tuskfish-planner-...`, `tuskfish-checks-...`. `tuskfish-proxy` stays: it is the network filter that every agent goes through.
 

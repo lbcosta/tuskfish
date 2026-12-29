@@ -72,10 +72,13 @@ func TestNothingToSettleKeepsTheConversation(t *testing.T) {
 
 func TestGoBackToTheInterview(t *testing.T) {
 	d := interviewed(t)
-	cli, _ := answering("1\n2\n")
+	cli, _ := answering("1\n2\n\n2\nyes\n")
 	must(t, cli.goBack(d))
 	if !d.Exists() {
 		t.Fatal("the draft was lost")
+	}
+	if err := cli.goBack(d); err == nil || !d.Exists() {
+		t.Fatal("Enter deleted the draft")
 	}
 	must(t, cli.goBack(d))
 	if d.Exists() {

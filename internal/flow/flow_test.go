@@ -155,10 +155,10 @@ func newBench(t *testing.T) *bench {
 	b.cast["goldfish-spec"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Notes: []note{}} }
 	b.cast["planner"] = func(string, string) any { return goodPlan() }
 	b.cast["tester"] = func(dir, _ string) any { b.write(dir, testsFile, goodTests); return testsAnswer{} }
-	b.cast["goldfish-analyze"] = func(string, string) any { return analysis{[]analysisGap{}, []string{}} }
+	b.cast["goldfish-analyze"] = func(string, string) any { return analysis{[]analysisGap{}, []note{}} }
 	b.cast["golangci-lint"] = func(string, string) any { return `{"Issues":[]}` }
 	b.cast["semgrep"] = func(string, string) any { return `{"results":[]}` }
-	b.cast["goldfish-converge"] = func(string, string) any { return divergence{[]codeGap{}, []unasked{}, []string{}} }
+	b.cast["goldfish-converge"] = func(string, string) any { return divergence{[]codeGap{}, []unasked{}, []note{}} }
 	b.cast["goldfish-standards"] = func(string, string) any { return standards{[]point{}} }
 	b.hub(filepath.Join(top, "hub"))
 	b.cast["builder"] = func(dir, _ string) any {

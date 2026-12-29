@@ -23,7 +23,11 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 		f.say("See: %s", f.path(name))
 	}
 	f.say("Next: %s", next)
-	yes, err := f.goOn(ctx)
+	question := f.Ask.Yes
+	if next == publishes {
+		question = f.Ask.Sure // what goes to GitHub may be public, and stays there
+	}
+	yes, err := f.goOn(ctx, question)
 	if err != nil && !errors.Is(err, ask.ErrClosed) {
 		return err
 	}
@@ -34,14 +38,14 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 }
 
 // goOn asks, but does not hold a run that was interrupted.
-func (f *Flow) goOn(ctx context.Context) (bool, error) {
+func (f *Flow) goOn(ctx context.Context, question func(string) (bool, error)) (bool, error) {
 	type answer struct {
 		yes bool
 		err error
 	}
 	got := make(chan answer, 1)
 	go func() {
-		yes, err := f.Ask.Yes("Go on?")
+		yes, err := question("Go on?")
 		got <- answer{yes, err}
 	}()
 	select {
@@ -81,8 +85,10 @@ func (f *Flow) next(seam string) string {
 	case s.Verified != s.Head:
 		return "Verify, from the cheapest check to the most expensive. First, " + f.stages()[0].what
 	}
-	return "the branch goes to GitHub with the agents' account, and the pull request opens."
+	return publishes
 }
+
+const publishes = "the branch goes to GitHub with the agents' account, and the pull request opens."
 
 func taskName(t plan.Task) string {
 	if len(t.Covers) == 0 {

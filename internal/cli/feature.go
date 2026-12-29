@@ -174,6 +174,10 @@ func (c *CLI) goBack(d flow.Draft) error {
 	if err != nil || i == 0 {
 		return err
 	}
+	sure, err := c.Ask.Sure("The text and the conversation cannot be recovered. Delete them?")
+	if err != nil || !sure {
+		return errors.Join(err, errors.New("nothing was deleted. "+unfinished))
+	}
 	return d.Discard()
 }
 

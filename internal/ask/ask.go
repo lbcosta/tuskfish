@@ -65,6 +65,7 @@ func (t *Terminal) Paragraph(question string) (string, error) {
 
 // Choice asks until the answer is one of the options and returns its index.
 func (t *Terminal) Choice(question string, options ...string) (int, error) {
+	t.forget()
 	for {
 		_, _ = fmt.Fprintln(t.Out, question)
 		for i, o := range options {
@@ -87,8 +88,8 @@ func (t *Terminal) Choice(question string, options ...string) (int, error) {
 // Yes asks for a yes or a no. Enter alone means yes.
 func (t *Terminal) Yes(question string) (bool, error) { return t.confirm(question, "[Y/n]", "y") }
 
-// Sure is Yes for what ignores a warning or gives a permission. Enter alone
-// means no.
+// Sure is Yes where Enter alone must mean no: the yes ignores a warning, gives
+// a permission, deletes something or sends something out of the computer.
 func (t *Terminal) Sure(question string) (bool, error) { return t.confirm(question, "[y/N]", "n") }
 
 // YesOrNo has no default: the answer has to be typed.

@@ -218,7 +218,7 @@ func (f *Flow) readerNotes() []string {
 		if r.Skipped {
 			out = append(out, who+": the reading was turned off by the draw.")
 		}
-		for _, text := range slices.Concat(r.Blockers, r.WorthFixing, r.Observations) {
+		for _, text := range slices.Concat(r.Blockers, r.Notes()) {
 			out = append(out, who+": "+strings.Join(strings.Fields(text), " "))
 		}
 	}

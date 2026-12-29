@@ -249,8 +249,8 @@ func TestNotesComeWithTheReadersAdvice(t *testing.T) {
 	b := newBench(t)
 	b.cast["goldfish-spec"] = func(string, string) any {
 		return specGaps{Blockers: []specGap{}, Notes: []note{
-			{Text: "The old file is not tested.", WorthIt: true, IfLeftAsIs: "It may stop opening."},
-			{Text: "Remove or delete.", IfLeftAsIs: "Nothing."},
+			{Text: "The old file is not tested.", Level: "recommended", IfLeftAsIs: "It may stop opening."},
+			{Text: "Remove or delete.", Level: "optional", IfLeftAsIs: "Nothing."},
 		}}
 	}
 	must(t, b.Check(t.Context(), false)) // a note blocks nothing
@@ -259,7 +259,12 @@ func TestNotesComeWithTheReadersAdvice(t *testing.T) {
 	for where, text := range map[string]string{"screen": b.out.String(), "interview": review} {
 		worth, ignore := strings.Index(text, "It may stop opening."), strings.Index(text, "Remove or delete.")
 		if worth < 0 || ignore < worth {
-			t.Errorf("%s: the note worth fixing comes first:\n%s", where, text)
+			t.Errorf("%s: the recommended note comes first:\n%s", where, text)
 		}
+	}
+	b.answers("")
+	b.wantStop(b.Approve(t.Context()), "not approved", "chat") // Enter does not ignore a recommendation
+	if !strings.Contains(b.out.String(), "recommends 1 change(s)") {
+		t.Error(b.out.String())
 	}
 }

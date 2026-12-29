@@ -6,12 +6,11 @@ import (
 	"strings"
 
 	"github.com/lbcosta/tuskfish/internal/agent"
-	"github.com/lbcosta/tuskfish/internal/feature"
 )
 
 type analysis struct {
-	Blockers     []analysisGap `json:"blockers"`
-	Observations []string      `json:"observations"`
+	Blockers []analysisGap `json:"blockers"`
+	Notes    []note        `json:"notes"`
 }
 
 type analysisGap struct {
@@ -43,7 +42,7 @@ func (f *Flow) analyze(ctx context.Context) error {
 	defer remove()
 	f.say("Gemini is checking the spec, the plan, the tasks and the tests...")
 	request := fmt.Sprintf("Analyze feature %s, in %s. Its acceptance tests are the functions whose names start with TestF%s. How each one fails today is in %s/red/.\n\nThe Tester had these rules.\n%s\n\n%s",
-		f.Feature.ID, f.Feature.Folder(), f.Feature.ID, f.Feature.Folder(), prompt("tests.md"), prompt("blocking.md"))
+		f.Feature.ID, f.Feature.Folder(), f.Feature.ID, f.Feature.Folder(), prompt("tests.md"), prompt("blocking.md")+"\n\n"+prompt("notes.md"))
 	got, _, err := agent.Ask[analysis](ctx, f.Agents, f.session("goldfish-analyze", "goldfish-analyze", dir, request))
 	if err != nil {
 		return err
@@ -52,7 +51,8 @@ func (f *Flow) analyze(ctx context.Context) error {
 }
 
 func (f *Flow) analyzed(ctx context.Context, got analysis) error {
-	r := feature.Review{Hash: f.Feature.Red, Observations: got.Observations}
+	r := sorted(got.Notes)
+	r.Hash = f.Feature.Red
 	byPlace := map[string][]string{}
 	for _, b := range got.Blockers {
 		r.Blockers = append(r.Blockers, b.String())
@@ -67,7 +67,7 @@ func (f *Flow) analyzed(ctx context.Context, got analysis) error {
 		if err := f.Feature.Save(); err != nil {
 			return err
 		}
-		return f.pause(ctx, "Gemini found nothing that blocks the work. Its notes:\n"+bullets(r.Observations), f.next(""))
+		return f.pause(ctx, "Gemini found nothing that blocks the work. Its notes:\n"+bullets(r.Notes()), f.next(""))
 	}
 	if len(byPlace["spec"]) > 0 || f.Feature.AnalysisRounds >= f.Config.Goldfish.MaxRounds {
 		if err := f.Feature.Save(); err != nil {

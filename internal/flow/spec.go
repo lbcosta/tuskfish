@@ -25,26 +25,6 @@ type specGaps struct {
 	Notes         []note    `json:"notes"`
 }
 
-// note is an observation about the spec, with what the reader advises.
-type note struct {
-	Text       string `json:"text" doc:"What was noticed, in one plain sentence."`
-	WorthIt    bool   `json:"worth_fixing" doc:"true if you would change the spec before approving it, false if it can stay as it is."`
-	IfLeftAsIs string `json:"if_left_as_is" doc:"What happens if nobody does anything, in one plain sentence."`
-}
-
-// sorted splits the notes into the ones worth fixing and the others.
-func sorted(notes []note) (worth, rest []string) {
-	for _, n := range notes {
-		text := n.Text + " If left as is: " + n.IfLeftAsIs
-		if n.WorthIt {
-			worth = append(worth, text)
-		} else {
-			rest = append(rest, text)
-		}
-	}
-	return worth, rest
-}
-
 type specGap struct {
 	Criterion  string `json:"criterion" doc:"ID, such as AC-01"`
 	Problem    string `json:"problem"`
@@ -111,7 +91,7 @@ func (f *Flow) outOfRounds(hash string) {
 	f.say("Gemini already read this spec %d times, the limit in workflow.yaml. It will not be called again: the decision is yours.", f.Feature.SpecRounds)
 	last := feature.Review{Hash: hash}
 	if r := f.Feature.SpecReview; r != nil {
-		last.Blockers, last.WorthFixing, last.Observations, last.Understanding = r.Blockers, r.WorthFixing, r.Observations, r.Understanding
+		last.Blockers, last.Recommended, last.Optional, last.Understanding = r.Blockers, r.Recommended, r.Optional, r.Understanding
 	}
 	f.Feature.SpecReview = &last
 }
@@ -152,8 +132,8 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 	if err != nil {
 		return err
 	}
-	worth, rest := sorted(got.Notes)
-	r := feature.Review{Hash: hash, WorthFixing: worth, Observations: rest, Understanding: strings.TrimSpace(got.Understanding)}
+	r := sorted(got.Notes)
+	r.Hash, r.Understanding = hash, strings.TrimSpace(got.Understanding)
 	for _, b := range got.Blockers {
 		if slices.Contains(settled, b.Settled) {
 			f.say("Left out, because you already settled %s: %s", b.Settled, b.Problem)
@@ -200,11 +180,11 @@ func (f *Flow) sayUnderstanding(r feature.Review) {
 }
 
 func (f *Flow) sayNotes(r feature.Review) {
-	if len(r.WorthFixing) > 0 {
-		f.say("Notes worth fixing before you approve (tuskfish chat %s takes them to the interview):\n%s", f.Feature.ID, bullets(r.WorthFixing))
+	if len(r.Recommended) > 0 {
+		f.say(feature.Recommended+", before you approve (tuskfish chat %s takes them to the interview):\n%s", f.Feature.ID, bullets(r.Recommended))
 	}
-	if len(r.Observations) > 0 {
-		f.say("Notes you can ignore:\n%s", bullets(r.Observations))
+	if len(r.Optional) > 0 {
+		f.say(feature.Optional+", you can leave them as they are:\n%s", bullets(r.Optional))
 	}
 }
 
@@ -219,7 +199,7 @@ func (f *Flow) writeReview(r feature.Review) error {
 	if understood == "" {
 		understood = "Nobody read the spec."
 	}
-	text := "# Spec review\n\n## What the reader understood\n\n" + understood + "\n\n## Gaps\n\n" + bullets(r.Blockers) + "\n## Notes worth fixing\n\n" + bullets(r.WorthFixing) + "\n## Notes that can be ignored\n\n" + bullets(r.Observations)
+	text := "# Spec review\n\n## What the reader understood\n\n" + understood + "\n\n## Gaps\n\n" + bullets(r.Blockers) + "\n## " + feature.Recommended + "\n\n" + bullets(r.Recommended) + "\n## " + feature.Optional + "\n\n" + bullets(r.Optional)
 	return workspace.Write(ReviewDir(f.Feature), "spec.md", text)
 }
 
@@ -245,9 +225,13 @@ func (f *Flow) Approve(ctx context.Context) error {
 	}
 	r := f.Feature.SpecReview
 	question, confirm := "Have you read the spec, and do you approve it?", f.Ask.Yes
-	if len(r.Blockers) > 0 {
+	switch {
+	case len(r.Blockers) > 0:
 		confirm = f.Ask.Sure
 		question = fmt.Sprintf("The spec still has %d gap(s) that Gemini reported. Do you approve it anyway?", len(r.Blockers))
+	case len(r.Recommended) > 0:
+		confirm = f.Ask.Sure
+		question = fmt.Sprintf("Gemini recommends %d change(s) in the spec. Do you approve it as it is?", len(r.Recommended))
 	}
 	f.say("Feature %s: %s, with %d criteria.\n%s", f.Feature.ID, s.Title, len(s.Criteria), f.path(f.Feature.Spec()))
 	if err := f.sayGlossary(ctx); err != nil {

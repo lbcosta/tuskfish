@@ -266,7 +266,7 @@ func (f *Flow) approvePlan(ctx context.Context) error {
 	f.say("Plan of feature %s\n\n%s\n\nIt needs you because:\n%s", f.Feature.ID, f.Feature.Plan.Summary, bullets(reasons))
 	f.sayRefusedNotes()
 	f.say("The summary may leave something out. The full plan:\n%s\n", f.path(f.Feature.Folder()+"/plan.md"))
-	yes, err := f.Ask.Yes("Do you approve the plan?")
+	yes, err := f.Ask.Sure("Do you approve the plan?")
 	if err != nil {
 		return err
 	}

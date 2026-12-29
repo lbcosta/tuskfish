@@ -3,6 +3,7 @@ package sandbox
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"io"
 	"os"
@@ -124,5 +125,26 @@ func TestOnlyTheRunWithSitesReachesThem(t *testing.T) {
 	left, _ := d.output(t.Context(), "ps", "--all", "--quiet", "--filter", "name="+proxy+"-")
 	if left != "" {
 		t.Error("a filter outlived its run:", left)
+	}
+}
+
+// A name of its own keeps this test away from the filter in use.
+func TestRunsThatStartTogetherShareTheProxy(t *testing.T) {
+	d := needDocker(t)
+	image, err := d.Image(t.Context(), squid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "tuskfish-together-" + strings.ToLower(rand.Text()[:12])
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "--force", name).Run() })
+	const runs = 4
+	failed := make(chan error, runs)
+	for range runs {
+		go func() { failed <- d.ensureProxy(t.Context(), name, image) }()
+	}
+	for range runs {
+		if err := <-failed; err != nil {
+			t.Error(err)
+		}
 	}
 }

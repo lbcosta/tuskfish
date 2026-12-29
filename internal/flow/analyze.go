@@ -35,7 +35,7 @@ func (f *Flow) analyze(ctx context.Context) error {
 	if f.Feature.Analysis != nil {
 		return f.analysisStop()
 	}
-	dir, remove, err := f.copy(ctx, f.goldfishSees("spec.md", "plan.md", "tasks.md", "data-model.md", "contracts", "red"))
+	dir, remove, err := f.copy(ctx, f.goldfishSees("spec.md", "diagrams.md", "plan.md", "tasks.md", "data-model.md", "contracts", "red"))
 	if err != nil {
 		return err
 	}

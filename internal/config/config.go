@@ -29,8 +29,8 @@ var (
 
 // Model is the exact model of one agent. Effort applies to Claude only.
 type Model struct {
-	Model  string `yaml:"model"`
-	Effort string `yaml:"effort"`
+	Model  string `yaml:"model" json:"model"`
+	Effort string `yaml:"effort" json:"effort"`
 }
 
 // Config mirrors workflow.yaml. Every key is required, so a value never comes

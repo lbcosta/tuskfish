@@ -18,8 +18,11 @@ import (
 // Collector is the meter's container on the agents' network.
 const Collector = "tuskfish-collector"
 
+// AgentsNetwork has no way out but the proxy.
+const AgentsNetwork = "tuskfish-agents"
+
 const (
-	network = "tuskfish-agents"
+	network = AgentsNetwork
 	proxy   = "tuskfish-proxy"
 	// Both options are needed: with --internal alone, the container still
 	// reached services of the host through the bridge's own address.
@@ -125,6 +128,12 @@ func (d Docker) waitProxy(ctx context.Context, name string) error {
 		}
 	}
 	return errors.New("the network filter did not answer. See: docker logs " + name)
+}
+
+// Join lets the agents reach a container, by its name.
+func (d Docker) Join(ctx context.Context, container string) error {
+	_, err := d.output(ctx, "network", "connect", network, container)
+	return err
 }
 
 // Running tells whether a container is up.

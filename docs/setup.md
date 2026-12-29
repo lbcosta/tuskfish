@@ -1,0 +1,40 @@
+# Setting up
+
+Everything here is done once per computer or once per project. Commands assume `bin/` is in your `PATH`.
+
+## On your computer
+
+1. Build the programs (see the [README](../README.md)).
+2. Log in. Each login is stored in `~/.config/tuskfish`, outside every project:
+   - `tuskfish login claude` asks for the token printed by `claude setup-token`.
+   - `tuskfish login gemini` opens the Gemini login inside its container.
+   - `tuskfish login github` asks for a token of the agents' GitHub account.
+
+The agents' account must not be yours: GitHub does not let anyone approve their own pull request. Create a second account, invite it to the project with write access, and give tuskfish a [classic token](https://github.com/settings/tokens/new) of that account, with the scope `public_repo`, or `repo` for a private project. GitHub [does not accept a fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#fine-grained-personal-access-tokens-limitations) from an account that is only a collaborator. A classic token opens everything the account can open, so give that account no other project.
+
+## In a project
+
+1. `tuskfish init` writes the settings, the agents and the CI workflow. Pick the Gemini models in `workflow.yaml`.
+2. `tuskfish chat constitution` writes the constitution with you.
+3. In GitHub, protect `main`: require a pull request with one approval, and require the checks `tuskfish` (the CI) and `tuskfish/verify` (the seal that only a finished Verify gives).
+4. `tuskfish doctor` says what is still missing, with the page to open and what to choose there.
+
+## A feature
+
+| Command | What it does |
+| --- | --- |
+| `tuskfish chat` | Interviews you and writes the spec |
+| `tuskfish check 001` | Checks the spec and asks Gemini to read it |
+| `tuskfish approve 001` | Approves the spec, and later the sites to research, the plan or a sensitive file |
+| `tuskfish run 001` | Goes on until the pull request, or until it needs you |
+| `tuskfish status 001` | Shows where the feature is and why it stopped |
+
+`run` can be repeated: it continues from the last finished step.
+
+Three files grow with the project, and no agent that writes code can change them:
+
+| File | Who changes it |
+| --- | --- |
+| `constitution.md` | You, in `tuskfish chat constitution` |
+| `GLOSSARY.md` | The spec interview, and you approve it with the spec |
+| `docs/allowed-sites.md` | `tuskfish approve`, one site at a time, when the Planner asks to research |

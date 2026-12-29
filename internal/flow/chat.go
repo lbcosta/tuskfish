@@ -2,7 +2,6 @@ package flow
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/lbcosta/tuskfish/internal/agent"
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/gitx"
@@ -71,7 +71,7 @@ func (i Interview) open(ctx context.Context, home string, mounts []sandbox.Mount
 	if err != nil {
 		return err
 	}
-	if err := welcome(home); err != nil {
+	if err := agent.Welcome(home); err != nil {
 		return err
 	}
 	plugin, remove, err := tempDir()
@@ -95,27 +95,6 @@ func (i Interview) open(ctx context.Context, home string, mounts []sandbox.Mount
 		Secrets: map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": token},
 		Stdin:   os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,
 	})
-}
-
-// welcome skips the first-use screens, which ask for a login that the
-// container already has.
-func welcome(home string) error {
-	dir := filepath.Join(home, ".claude")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	path := filepath.Join(dir, ".claude.json")
-	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	b, err := json.Marshal(map[string]any{
-		"hasCompletedOnboarding": true,
-		"projects":               map[string]any{sandbox.Work: map[string]any{"hasTrustDialogAccepted": true}},
-	})
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, b, 0o600)
 }
 
 func resumable(home string) bool {

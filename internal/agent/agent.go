@@ -4,6 +4,7 @@ package agent
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -39,7 +40,8 @@ type Runner struct {
 
 // Session is one request to one agent.
 type Session struct {
-	Agent    string // file name of the agent's definition, without .md
+	Agent    string // file name of the agent's definition, without .md; empty for none
+	Image    string // when it is not the usual one for the agent
 	Step     string // name used in the records
 	Prompt   string
 	Dir      string   // copy of the project that the agent sees
@@ -52,6 +54,7 @@ type Session struct {
 	Resume   string   // session to continue
 	Sites    []string // hosts the agent may open, besides the ones it needs to work
 	Mounts   []sandbox.Mount
+	Direct   []string // hosts of the agents' network, reached without the proxy
 }
 
 // Outcome is what a session left behind, valid or not.
@@ -162,7 +165,7 @@ func (r *Runner) box(ctx context.Context, kind agentKind, s Session, home string
 	if err := r.Containers.EnsureNetwork(ctx); err != nil {
 		return sandbox.Box{}, err
 	}
-	image, err := r.Containers.Image(ctx, kind.image)
+	image, err := r.Containers.Image(ctx, cmp.Or(s.Image, kind.image))
 	b := sandbox.Box{
 		Image: image, Net: sandbox.Agents, Sites: s.Sites, Timeout: time.Duration(s.Minutes) * time.Minute,
 		Mounts:  append(append(s.workspace(), sandbox.Mount{Host: home, Path: sandbox.Home}), s.Mounts...),
@@ -170,6 +173,10 @@ func (r *Runner) box(ctx context.Context, kind agentKind, s Session, home string
 	}
 	if r.Env != nil {
 		b.Env = r.Env(s.Step)
+	}
+	if len(s.Direct) > 0 {
+		hosts := strings.Join(s.Direct, ",")
+		b.Env = map[string]string{"NO_PROXY": hosts, "no_proxy": hosts}
 	}
 	return b, err
 }

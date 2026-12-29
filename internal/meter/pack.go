@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/lbcosta/tuskfish/internal/config"
 )
 
 // AppConfig says how to open a saved version. It lives in config.json, in the
@@ -23,6 +25,9 @@ type AppConfig struct {
 	HomeText   string `json:"home_text"`   // must show up on the first screen
 	DataPath   string `json:"data_path"`   // where the container keeps its data
 	SampleData string `json:"sample_data"` // folder with made-up data, relative to the data folder
+
+	// Models has the exact model of each role. The first use freezes it.
+	Models map[string]config.Model `json:"models"`
 }
 
 type manifest struct {
@@ -169,24 +174,52 @@ func (i *Instance) Close() {
 // OpenPackage loads a saved version from scratch, with no way out to the
 // internet, and waits for its first screen. empty starts without data.
 func (s *Store) OpenPackage(ctx context.Context, name string, empty bool) (*Instance, error) {
+	is, err := s.openCopies(ctx, name, []bool{empty})
+	if err != nil {
+		return nil, err
+	}
+	return is[0], nil
+}
+
+// openCopies starts one separate copy of a saved version for each item of empty.
+func (s *Store) openCopies(ctx context.Context, name string, empty []bool) ([]*Instance, error) {
 	app, err := s.app()
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkPackage(name); err != nil {
+	if err := s.load(ctx, name); err != nil {
 		return nil, err
 	}
+	var out []*Instance
+	for n, e := range empty {
+		i, err := s.openCopy(ctx, app, name, n, e)
+		if err != nil {
+			closeAll(out)
+			return nil, err
+		}
+		out = append(out, i)
+	}
+	return out, nil
+}
+
+func closeAll(is []*Instance) {
+	for _, i := range is {
+		i.Close()
+	}
+}
+
+func (s *Store) openCopy(ctx context.Context, app AppConfig, name string, n int, empty bool) (*Instance, error) {
 	data, err := s.instanceData(name, empty)
 	if err != nil {
 		return nil, err
 	}
-	id := fmt.Sprintf("tuskfish-meter-%d", s.Now().UnixNano())
-	inst := &Instance{container: id, network: id, data: data}
-	if err := s.boot(ctx, app, name, inst); err != nil {
-		inst.Close()
+	id := fmt.Sprintf("tuskfish-meter-%d-%d", s.Now().UnixNano(), n)
+	i := &Instance{container: id, network: id, data: data}
+	if err := s.boot(ctx, app, name, i); err != nil {
+		i.Close()
 		return nil, err
 	}
-	return inst, nil
+	return i, nil
 }
 
 func (s *Store) instanceData(name string, empty bool) (string, error) {
@@ -208,12 +241,17 @@ func (s *Store) instanceData(name string, empty bool) (string, error) {
 	})
 }
 
-func (s *Store) boot(ctx context.Context, app AppConfig, name string, i *Instance) error {
-	// Remove any local copy first, so that only the saved file can be used.
-	_, _ = run(ctx, nil, "docker", "image", "rm", "-f", image(name))
-	if _, err := run(ctx, nil, "docker", "load", "-i", s.path("packages", name, "image.tar")); err != nil {
+func (s *Store) load(ctx context.Context, name string) error {
+	if err := s.checkPackage(name); err != nil {
 		return err
 	}
+	// Remove any local copy first, so that only the saved file can be used.
+	_, _ = run(ctx, nil, "docker", "image", "rm", "-f", image(name))
+	_, err := run(ctx, nil, "docker", "load", "-i", s.path("packages", name, "image.tar"))
+	return err
+}
+
+func (s *Store) boot(ctx context.Context, app AppConfig, name string, i *Instance) error {
 	if _, err := run(ctx, nil, "docker", "network", "create", "--internal", i.network); err != nil {
 		return err
 	}

@@ -64,7 +64,22 @@ type failure struct {
 
 type stage struct {
 	name string
+	what string // for the step by step mode, which does not pause at a check without it
 	run  func(context.Context, *inspection) (*failure, error)
+}
+
+func (f *Flow) stages() []stage {
+	return []stage{
+		{"tests", "a script runs every test of the project, not only the new ones.", f.allTests},
+		{"static", "a script looks for common mistakes in the code (golangci-lint).", f.static},
+		{"dependencies", "a script looks for known vulnerabilities in the packages.", f.dependencies},
+		{"security", "a script looks for insecure code (Semgrep).", f.security},
+		{"mutation", "", skip("comes in the 2nd delivery of tuskfish")},
+		{"convergence", "Gemini compares the code with the spec, without having seen the work.", f.converge},
+		{standardsStage, "Gemini reads the change against the project's standards. It only leaves notes for the pull request.", f.standards},
+		{"Claude Security", "", skip("does not exist yet in this version of tuskfish")},
+		{"measurement", "a script lists the criteria that nobody measured yet.", f.measured},
+	}
 }
 
 // inspection is one run of Verify.
@@ -87,17 +102,24 @@ func (f *Flow) verify(ctx context.Context) error {
 	}
 	defer clean()
 	f.Feature.Stages = nil
-	for _, s := range []stage{
-		{"tests", f.allTests}, {"static", f.static}, {"dependencies", f.dependencies}, {"security", f.security},
-		{"mutation", skip("comes in the 2nd delivery of tuskfish")}, {"convergence", f.converge}, {standardsStage, f.standards},
-		{"Claude Security", skip("does not exist yet in this version of tuskfish")}, {"measurement", f.measured},
-	} {
+	stages := f.stages()
+	last := len(stages) - 1
+	for i, s := range stages {
 		if err := f.stage(ctx, s, in); err != nil {
+			return err
+		}
+		if i == last || s.what == "" {
+			continue
+		}
+		if err := f.pauseStage(ctx, stages[i+1:]); err != nil {
 			return err
 		}
 	}
 	f.Feature.Verified, f.Feature.VerifyLoops = f.Feature.Head, 0
-	return f.Feature.Save()
+	if err := f.Feature.Save(); err != nil {
+		return err
+	}
+	return f.pauseStage(ctx, nil)
 }
 
 func (f *Flow) inspect(ctx context.Context) (*inspection, func(), error) {
@@ -174,7 +196,10 @@ func (f *Flow) fix(ctx context.Context, name string, bad failure) error {
 	}
 	f.Feature.Tasks = tasks
 	f.Feature.VerifyLoops++
-	return or(f.Feature.Save(), errAgain)
+	if err := f.Feature.Save(); err != nil {
+		return err
+	}
+	return or(f.pause(ctx, "Verify, "+name+": failed.\n"+bad.goal, f.next(t.Seam)), errAgain)
 }
 
 func skip(why string) func(context.Context, *inspection) (*failure, error) {

@@ -31,6 +31,9 @@ func (f *Flow) Run(ctx context.Context) error {
 	if hash != f.Feature.ApprovedSpec {
 		return f.stop("check", "The spec is not approved, or it changed after the approval.")
 	}
+	if err := f.pauseStart(ctx); err != nil {
+		return err
+	}
 	for {
 		err := f.steps(ctx)
 		if !errors.Is(err, errAgain) {
@@ -71,7 +74,10 @@ func (f *Flow) planStep(ctx context.Context) error {
 		f.Feature.Lookups = p.Lookups
 		return or(f.Feature.Save(), f.waitSites())
 	}
-	return f.savePlan(ctx, p)
+	if err := f.savePlan(ctx, p); err != nil {
+		return err
+	}
+	return f.pausePlan(ctx)
 }
 
 func (f *Flow) askPlan(ctx context.Context) (plan.Plan, error) {
@@ -91,14 +97,18 @@ func (f *Flow) askPlan(ctx context.Context) (plan.Plan, error) {
 		return plan.Plan{}, err
 	}
 	var problems []string
-	for range f.Config.Goldfish.MaxRounds {
+	limit := f.Config.Goldfish.MaxRounds
+	for n := 1; n <= limit; n++ {
 		var p plan.Plan
 		p, problems, err = f.planRound(ctx, given, dir, base+refused(problems))
 		if err != nil || len(problems) == 0 {
 			return p, err
 		}
+		if err := f.pauseRefused(ctx, "Planner", n, limit, problems); err != nil {
+			return plan.Plan{}, err
+		}
 	}
-	return plan.Plan{}, f.stop("run", "The plan did not pass the check in %d rounds:\n- %s", f.Config.Goldfish.MaxRounds, strings.Join(problems, "\n- "))
+	return plan.Plan{}, f.stop("run", "The plan did not pass the check in %d rounds:\n- %s", limit, strings.Join(problems, "\n- "))
 }
 
 func (f *Flow) given() (plan.Given, error) {

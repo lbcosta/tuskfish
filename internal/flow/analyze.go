@@ -48,10 +48,10 @@ func (f *Flow) analyze(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return f.analyzed(got)
+	return f.analyzed(ctx, got)
 }
 
-func (f *Flow) analyzed(got analysis) error {
+func (f *Flow) analyzed(ctx context.Context, got analysis) error {
 	r := feature.Review{Hash: f.Feature.Red, Observations: got.Observations}
 	byPlace := map[string][]string{}
 	for _, b := range got.Blockers {
@@ -64,7 +64,10 @@ func (f *Flow) analyzed(got analysis) error {
 	}
 	f.Feature.Analysis, f.Feature.AnalysisOK = &r, len(r.Blockers) == 0
 	if f.Feature.AnalysisOK {
-		return f.Feature.Save()
+		if err := f.Feature.Save(); err != nil {
+			return err
+		}
+		return f.pause(ctx, "Gemini found nothing that blocks the work. Its notes:\n"+bullets(r.Observations), f.next(""))
 	}
 	if len(byPlace["spec"]) > 0 || f.Feature.AnalysisRounds >= f.Config.Goldfish.MaxRounds {
 		if err := f.Feature.Save(); err != nil {
@@ -73,7 +76,10 @@ func (f *Flow) analyzed(got analysis) error {
 		return f.analysisStop()
 	}
 	f.say("Gemini found %d problem(s). Back to whoever wrote it:\n%s", len(r.Blockers), bullets(r.Blockers))
-	return or(f.sendBack(byPlace["plan"], byPlace["tests"]), errAgain)
+	if err := f.sendBack(byPlace["plan"], byPlace["tests"]); err != nil {
+		return err
+	}
+	return or(f.pause(ctx, "The work goes back because of the list above.", f.next("")), errAgain)
 }
 
 // sendBack hands the problems to the agents that wrote each document. A new

@@ -32,6 +32,7 @@ const usageText = `tuskfish: takes a feature from the request to the pull reques
   tuskfish check 001           checks the spec and asks Gemini to read it
   tuskfish approve 001         approves the spec, the sites to research or the plan, and goes on
   tuskfish run 001             takes the feature to the PR, or resumes where it stopped
+  tuskfish run -step 001       the same, but waits for you after each step (also: approve -step)
   tuskfish status 001          shows where the feature is and why it stopped
 
   tuskfish ci                  repeats on GitHub the checks that use no AI

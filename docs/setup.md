@@ -27,9 +27,10 @@ The agents' account must not be yours: GitHub does not let anyone approve their 
 | `tuskfish check 001` | Checks the spec and asks Gemini to read it |
 | `tuskfish approve 001` | Approves the spec, and later the sites to research, the plan or a sensitive file |
 | `tuskfish run 001` | Goes on until the pull request, or until it needs you |
+| `tuskfish run -step 001` | The same, but after each step it shows what was done, where to read it and what comes next, and waits for you. `approve -step` approves and goes on in this mode |
 | `tuskfish status 001` | Shows where the feature is and why it stopped |
 
-`run` can be repeated: it continues from the last finished step.
+`run` can be repeated: it continues from the last finished step. If you stop in the middle of Verify, Verify starts again.
 
 Three files grow with the project, and no agent that writes code can change them:
 

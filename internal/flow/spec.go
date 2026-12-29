@@ -40,7 +40,7 @@ func (f *Flow) Check(ctx context.Context, skipReview bool) error {
 		return err
 	}
 	if hash == f.Feature.ApprovedSpec {
-		f.say("This version of the spec is already approved. To go on: tuskfish run %s", f.Feature.ID)
+		f.say("This version of the spec is already approved. To go on: %s", f.command("run"))
 		return nil
 	}
 	if err := f.checkSpec(s, hash); err != nil {
@@ -169,7 +169,7 @@ func (f *Flow) reviewed() error {
 	for _, b := range r.Blockers {
 		f.say("Open gap: %s", b)
 	}
-	f.say("\nYour turn: read the spec at %s\nIf it is right: tuskfish approve %s", f.path(f.Feature.Spec()), f.Feature.ID)
+	f.say("\nYour turn: read the spec at %s\nIf it is right: tuskfish approve %s\nTo watch the work and confirm each step: tuskfish approve -step %s", f.path(f.Feature.Spec()), f.Feature.ID, f.Feature.ID)
 	return nil
 }
 

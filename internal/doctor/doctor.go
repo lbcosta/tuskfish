@@ -73,7 +73,7 @@ func (d Doctor) project(ctx context.Context) []Line {
 		result(exists(d.Repo.Dir, "constitution.md", "the constitution interview"), "the constitution exists"),
 	}
 	c, err := config.Load(filepath.Join(d.Repo.Dir, config.File))
-	lines = append(lines, result(err, "o "+config.File+" is valid"))
+	lines = append(lines, result(err, config.File+" is valid"))
 	if err != nil {
 		return lines
 	}

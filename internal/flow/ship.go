@@ -294,10 +294,25 @@ func yesNo(v bool) string {
 	return "no"
 }
 
+// ended is what a pull request that is no longer open means for the feature.
+func ended(p github.Pull) string {
+	switch {
+	case p.Merged:
+		return "It is merged: the feature is finished."
+	case p.State != "open":
+		return "It was closed without a merge."
+	}
+	return ""
+}
+
 func (f *Flow) pullStatus(ctx context.Context) error {
 	p, err := f.GitHub.Pull(ctx, f.Feature.PR)
 	if err != nil {
 		return err
+	}
+	if end := ended(p); end != "" {
+		f.say("PR: %s\n%s", p.URL, end)
+		return nil
 	}
 	state, link, err := f.GitHub.CI(ctx, f.Feature.Head, Job)
 	if err != nil {

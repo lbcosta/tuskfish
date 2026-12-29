@@ -117,7 +117,7 @@ func (s Store) Lock() (release func(), err error) {
 	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		_ = f.Close()
-		return nil, errors.New("o tuskfish já está trabalhando neste projeto. Espere terminar")
+		return nil, errors.New("tuskfish is already working on this project. Wait until it finishes")
 	}
 	return func() { _ = f.Close() }, nil
 }
@@ -126,10 +126,10 @@ func (s Store) Lock() (release func(), err error) {
 // the project, so the maintainer's own folder is never touched.
 func (s Store) Create(ctx context.Context, slug string) (*Feature, error) {
 	if !slugForm.MatchString(slug) {
-		return nil, errors.New("o nome curto usa letras minúsculas sem acento, números e hífens, com até seis palavras: corrigir-gasto")
+		return nil, errors.New("the short name uses lowercase letters without accents, numbers and hyphens, with up to six words: edit-expense")
 	}
 	if _, err := s.Repo.Git(ctx, "fetch", "--quiet", "origin", "main"); err != nil {
-		return nil, fmt.Errorf("não consegui buscar a main: %w", err)
+		return nil, fmt.Errorf("could not fetch main: %w", err)
 	}
 	base, err := s.Repo.Git(ctx, "rev-parse", "FETCH_HEAD")
 	if err != nil {
@@ -187,13 +187,13 @@ func (s Store) Open(id string) (*Feature, error) {
 	f := &Feature{Dir: filepath.Join(s.Dir, fmt.Sprintf("%03d", atoi(id)))}
 	b, err := os.ReadFile(filepath.Join(f.Dir, "state.json"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("não achei a feature %s. Para começar uma: tuskfish chat", id)
+		return nil, fmt.Errorf("feature %s not found. To start one: tuskfish chat", id)
 	}
 	if err != nil {
 		return nil, err
 	}
 	if err := json.Unmarshal(b, &f.State); err != nil {
-		return nil, fmt.Errorf("o estado da feature %s está estragado: %w", id, err)
+		return nil, fmt.Errorf("the state of feature %s is damaged: %w", id, err)
 	}
 	return f, nil
 }

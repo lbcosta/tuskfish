@@ -16,4 +16,4 @@ Question to answer: could you implement this spec, and verify each acceptance cr
 - Technical choices, such as names, files and libraries, belong to the plan. They are not gaps. If the spec already says what the user must see, how to achieve it is the plan's work, even when a naive solution would fail.
 - Point to the criterion, say what is missing, and suggest one answer.
 
-Write `problem`, `suggestion` and `observations` in Brazilian Portuguese, in plain words.
+Write `problem`, `suggestion` and `observations` in English, in plain words.

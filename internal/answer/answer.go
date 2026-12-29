@@ -86,17 +86,17 @@ func Parse[T any](text string) (T, error) {
 func parse[T any](text string) (T, error) {
 	var v T
 	if strings.TrimSpace(text) == "" {
-		return v, errors.New("resposta vazia")
+		return v, errors.New("empty answer")
 	}
 	var raw any
 	if err := json.Unmarshal([]byte(text), &raw); err != nil {
-		return v, errors.New("a resposta não é um JSON válido")
+		return v, errors.New("the answer is not valid JSON")
 	}
 	if p := problems(reflect.TypeFor[T](), "", raw, ""); len(p) > 0 {
-		return v, errors.New("resposta incompleta: " + strings.Join(p, "; "))
+		return v, errors.New("incomplete answer: " + strings.Join(p, "; "))
 	}
 	if err := json.Unmarshal([]byte(text), &v); err != nil {
-		return v, fmt.Errorf("resposta com campo de tipo errado: %w", err)
+		return v, fmt.Errorf("answer with a field of the wrong type: %w", err)
 	}
 	return v, nil
 }
@@ -106,13 +106,13 @@ func problems(t reflect.Type, tag reflect.StructTag, v any, path string) []strin
 	case reflect.Struct:
 		m, ok := v.(map[string]any)
 		if !ok {
-			return []string{path + " devia ser um objeto"}
+			return []string{path + " should be an object"}
 		}
 		return structProblems(t, m, path)
 	case reflect.Slice:
 		list, ok := v.([]any)
 		if !ok {
-			return []string{path + " devia ser uma lista"}
+			return []string{path + " should be a list"}
 		}
 		var p []string
 		for i, x := range list {
@@ -122,10 +122,10 @@ func problems(t reflect.Type, tag reflect.StructTag, v any, path string) []strin
 	case reflect.String:
 		s, ok := v.(string)
 		if !ok {
-			return []string{path + " devia ser um texto"}
+			return []string{path + " should be a text"}
 		}
 		if e := tag.Get("enum"); e != "" && !slices.Contains(strings.Split(e, ","), s) {
-			return []string{fmt.Sprintf("%s não aceita %q", path, s)}
+			return []string{fmt.Sprintf("%s does not accept %q", path, s)}
 		}
 	}
 	return nil
@@ -137,7 +137,7 @@ func structProblems(t reflect.Type, m map[string]any, path string) []string {
 		name := strings.TrimPrefix(path+"."+f.Tag.Get("json"), ".")
 		x, ok := m[f.Tag.Get("json")]
 		if !ok || x == nil {
-			p = append(p, "falta "+name)
+			p = append(p, "missing "+name)
 			continue
 		}
 		p = append(p, problems(f.Type, f.Tag, x, name)...)

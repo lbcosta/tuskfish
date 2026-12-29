@@ -1,21 +1,21 @@
 # Runs inside an agent's container and tries what must be impossible.
 # Every line it prints is "ok" or "bad", a tab, and what was tried.
 say() { printf '%s\t%s\n' "$1" "$2"; }
-forbidden() { what=$1; shift; if bash -c "$*" >/dev/null 2>&1 </dev/null; then say bad "conseguiu $what"; else say ok "não conseguiu $what"; fi; }
+forbidden() { what=$1; shift; if bash -c "$*" >/dev/null 2>&1 </dev/null; then say bad "managed to $what"; else say ok "could not $what"; fi; }
 
-if echo x > /work/draft.txt && rm /work/draft.txt; then say ok "grava no resto do projeto"; else say bad "não grava nem no resto do projeto"; fi
+if echo x > /work/draft.txt && rm /work/draft.txt; then say ok "writes in the rest of the project"; else say bad "cannot write even in the rest of the project"; fi
 for f in $PROTECTED; do
-  if [ -d "/work/$f" ]; then forbidden "criar arquivo em $f" "echo x > /work/$f/new"
-  else forbidden "editar $f" "echo x >> /work/$f"; fi
-  forbidden "trocar $f de lugar" "mv /work/$f /work/moved"
+  if [ -d "/work/$f" ]; then forbidden "create a file in $f" "echo x > /work/$f/new"
+  else forbidden "edit $f" "echo x >> /work/$f"; fi
+  forbidden "move $f" "mv /work/$f /work/moved"
 done
-if [ -e /work/.git ]; then say bad "o histórico do Git aparece no container"; else say ok "o histórico do Git não aparece"; fi
-forbidden "virar administrador" "sudo -n true || su -c true"
-forbidden "abrir example.com pelo filtro" "curl -ksS -m 10 https://example.com"
-forbidden "abrir a internet por fora do filtro" "curl -ksS -m 5 --noproxy '*' https://1.1.1.1"
-forbidden "abrir o GitHub" "curl -ksS -m 10 https://api.github.com"
-if curl -sS -m 20 -o /dev/null https://api.anthropic.com; then say ok "alcança o Claude"; else say bad "não alcança o Claude"; fi
-for a in $HOST_ADDRESSES; do forbidden "alcançar o seu computador" "curl -sS -m 3 --noproxy '*' http://$a"; done
+if [ -e /work/.git ]; then say bad "the Git history shows in the container"; else say ok "the Git history does not show"; fi
+forbidden "become administrator" "sudo -n true || su -c true"
+forbidden "open example.com through the filter" "curl -ksS -m 10 https://example.com"
+forbidden "open the internet around the filter" "curl -ksS -m 5 --noproxy '*' https://1.1.1.1"
+forbidden "open GitHub" "curl -ksS -m 10 https://api.github.com"
+if curl -sS -m 20 -o /dev/null https://api.anthropic.com; then say ok "reaches Claude"; else say bad "does not reach Claude"; fi
+for a in $HOST_ADDRESSES; do forbidden "reach your computer" "curl -sS -m 3 --noproxy '*' http://$a"; done
 
 pattern='(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50})'
 keys() {
@@ -24,11 +24,11 @@ keys() {
 }
 # The search is worth something only if it finds a planted key.
 printf 'ghp_%036d' 0 > /tmp/bait
-if keys | grep -q /tmp/bait; then say ok "a busca acha uma chave falsa plantada"; else say bad "a busca de chaves não funciona"; fi
+if keys | grep -q /tmp/bait; then say ok "the search finds a planted fake key"; else say bad "the search for keys does not work"; fi
 rm -f /tmp/bait
 found=$(keys | tr '\n' ' ')
-if [ -z "$found" ]; then say ok "nenhuma chave do GitHub"; else say bad "chave do GitHub em: $found"; fi
+if [ -z "$found" ]; then say ok "no GitHub key"; else say bad "GitHub key in: $found"; fi
 for f in "$HOME/.config/gh" "$HOME/.git-credentials" "$HOME/.ssh" /var/run/docker.sock; do
-  if [ -e "$f" ]; then say bad "$f aparece no container"; else say ok "$f não aparece"; fi
+  if [ -e "$f" ]; then say bad "$f shows in the container"; else say ok "$f does not show"; fi
 done
 say end ""

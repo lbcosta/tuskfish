@@ -53,7 +53,7 @@ func (d Docker) ensureBridge(ctx context.Context) error {
 	}
 	key, value, _ := strings.Cut(isolated, "=")
 	if !strings.HasPrefix(got, "true ") || !strings.Contains(got, `"`+key+`":"`+value+`"`) {
-		return errors.New("a rede " + network + " existe, mas não está isolada. Apague com: docker network rm " + network)
+		return errors.New("a rede " + network + " exists, but it is not isolated. Delete it with: docker network rm " + network)
 	}
 	return nil
 }
@@ -69,7 +69,7 @@ func (d Docker) waitProxy(ctx context.Context) error {
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
-	return errors.New("o filtro de rede não respondeu. Veja: docker logs " + proxy)
+	return errors.New("the network filter did not answer. See: docker logs " + proxy)
 }
 
 // Running tells whether a container is up.

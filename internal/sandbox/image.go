@@ -33,12 +33,12 @@ func (d Docker) Image(ctx context.Context, name string) (string, error) {
 	if _, err := d.output(ctx, "image", "inspect", "--format", "{{.Id}}", tag); err == nil {
 		return tag, nil
 	}
-	_, _ = fmt.Fprintf(d.Log, "Montando a imagem %s. Só acontece na primeira vez e leva alguns minutos.\n", tag)
+	_, _ = fmt.Fprintf(d.Log, "Building the image %s. It happens only the first time and takes a few minutes.\n", tag)
 	cmd := exec.CommandContext(ctx, "docker", "build", "--quiet", "--tag", tag, "-")
 	var msg bytes.Buffer
 	cmd.Stdin, cmd.Stderr = bytes.NewReader(files), &msg
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("a imagem %s não foi montada: %w\n%s", tag, err, msg.String())
+		return "", fmt.Errorf("the image %s was not built: %w\n%s", tag, err, msg.String())
 	}
 	return tag, nil
 }

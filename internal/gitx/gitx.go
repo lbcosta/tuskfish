@@ -37,10 +37,10 @@ func (r Repo) WithInput(text string) Repo {
 func Open(ctx context.Context, dir string) (Repo, error) {
 	common, err := Repo{Dir: dir}.Git(ctx, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
-		return Repo{}, errors.New("esta pasta não está em um repositório Git")
+		return Repo{}, errors.New("this folder is not in a Git repository")
 	}
 	if filepath.Base(common) != ".git" {
-		return Repo{}, errors.New("este repositório não tem uma pasta de trabalho")
+		return Repo{}, errors.New("this repository has no working folder")
 	}
 	return Repo{Dir: filepath.Dir(common)}, nil
 }
@@ -65,11 +65,11 @@ func (r Repo) GitHub(ctx context.Context) (owner, name string, err error) {
 	// The stored value, because `git remote get-url` applies rewrites.
 	url, err := r.Git(ctx, "config", "--get", "remote.origin.url")
 	if err != nil {
-		return "", "", errors.New("o repositório não tem o endereço do GitHub (origin)")
+		return "", "", errors.New("the repository has no GitHub address (origin)")
 	}
 	m := github.FindStringSubmatch(url)
 	if m == nil {
-		return "", "", errors.New("o origin não é um endereço do GitHub")
+		return "", "", errors.New("origin is not a GitHub address")
 	}
 	return m[1], m[2], nil
 }

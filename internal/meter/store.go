@@ -77,7 +77,7 @@ func Create(dir string) (*Store, error) {
 	}
 	s := newStore(dir)
 	if _, err := os.Stat(s.Log.Path); !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("a pasta %s já tem medições", dir)
+		return nil, fmt.Errorf("the folder %s already has measurements", dir)
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ func private(dir string) error {
 	}
 	vis, err := exec.Command("gh", "repo", "view", url, "--json", "visibility", "--jq", ".visibility").Output()
 	if err != nil || strings.TrimSpace(string(vis)) != "PRIVATE" {
-		return fmt.Errorf("a pasta %s está num repositório que não consegui confirmar como privado (%s). As medições não podem ficar públicas", dir, url)
+		return fmt.Errorf("the folder %s is in a repository that could not be confirmed as private (%s). The measurements must not be public", dir, url)
 	}
 	return nil
 }
@@ -116,10 +116,10 @@ func Open(dir string) (*Store, error) {
 	s := newStore(dir)
 	rs, err := s.Log.Read()
 	if err != nil {
-		return nil, fmt.Errorf("o registro foi alterado: %w", err)
+		return nil, fmt.Errorf("the record was changed: %w", err)
 	}
 	if len(rs) == 0 {
-		return nil, fmt.Errorf("não há medições em %s. Rode antes: meter init", dir)
+		return nil, fmt.Errorf("there are no measurements in %s. Run first: meter init", dir)
 	}
 	var d initData
 	if err := rs[0].Decode(&d); err != nil {
@@ -130,7 +130,7 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	if sha(b) != d.PricesSHA {
-		return nil, errors.New("a tabela de preços mudou depois de congelada")
+		return nil, errors.New("the price table changed after it was frozen")
 	}
 	return s, nil
 }
@@ -212,7 +212,7 @@ type Finish struct {
 	Commit    string   `json:"commit"`
 	Delivered bool     `json:"delivered"`
 	Reason    string   `json:"reason,omitempty"`
-	Missing   []string `json:"missing"` // what is missing to use it today; nil: "não sei"
+	Missing   []string `json:"missing"` // what is missing to use it today; nil: "I don't know"
 	Usage     Usage    `json:"usage"`
 }
 
@@ -316,7 +316,7 @@ func (s *Store) State() (*State, error) {
 	for _, r := range rs {
 		do := replay[r.Kind]
 		if do == nil {
-			return nil, fmt.Errorf("registro de tipo desconhecido: %s", r.Kind)
+			return nil, fmt.Errorf("record of an unknown type: %s", r.Kind)
 		}
 		if err := do(st, r); err != nil {
 			return nil, err
@@ -329,7 +329,7 @@ func (st *State) feature(id string) (*Feature, error) {
 	if f := st.Features[id]; f != nil {
 		return f, nil
 	}
-	return nil, fmt.Errorf("não há pedido com o número %s", id)
+	return nil, fmt.Errorf("there is no request with number %s", id)
 }
 
 // writeJSON is for files the maintainer may want to read.

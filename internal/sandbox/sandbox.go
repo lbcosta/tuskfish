@@ -31,7 +31,7 @@ const (
 )
 
 // ErrTimeout means the container was stopped at its time limit.
-var ErrTimeout = errors.New("a sessão passou do tempo máximo")
+var ErrTimeout = errors.New("the session went over the time limit")
 
 // Mount shows a host path inside the container.
 type Mount struct {

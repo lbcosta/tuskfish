@@ -9,7 +9,7 @@ import (
 )
 
 // Steps that can measure a criterion that is not functional.
-var Steps = []string{"estático", "dependências", "segurança", "convergência", "medição"}
+var Steps = []string{"static", "dependencies", "security", "convergence", "measurement"}
 
 // Criterion is one acceptance criterion.
 type Criterion struct {
@@ -60,10 +60,10 @@ func (s *Spec) header(line string) {
 	if t, ok := strings.CutPrefix(line, "# "); ok && s.Title == "" {
 		s.Title = strings.TrimSpace(t)
 	}
-	if t, ok := strings.CutPrefix(line, "Objetivo:"); ok {
+	if t, ok := strings.CutPrefix(line, "Goal:"); ok {
 		s.Goal = strings.TrimSpace(t)
 	}
-	if t, ok := strings.CutPrefix(line, "Para o usuário:"); ok {
+	if t, ok := strings.CutPrefix(line, "For the user:"); ok {
 		s.ForUser = strings.TrimSpace(t)
 	}
 }
@@ -81,7 +81,7 @@ func (s *Spec) add(kind, id, rest string) int {
 	c := Criterion{ID: id}
 	m := criteria.FindStringSubmatch(rest)
 	if m == nil {
-		s.broken = append(s.broken, id+` precisa ter a forma "`+id+` (US-01, funcional): texto"`)
+		s.broken = append(s.broken, id+` must have the form "`+id+` (US-01, functional): text"`)
 		m = []string{"", "", rest}
 	}
 	c.Text = strings.TrimSpace(m[2])
@@ -89,43 +89,43 @@ func (s *Spec) add(kind, id, rest string) int {
 		s.mark(&c, strings.TrimSpace(part))
 	}
 	if m[1] != "" && !c.Functional && c.Step == "" {
-		s.broken = append(s.broken, id+" não diz se é funcional ou qual etapa o mede")
+		s.broken = append(s.broken, id+" does not say whether it is functional or which step measures it")
 	}
 	s.Criteria = append(s.Criteria, c)
 	return len(s.Criteria) - 1
 }
 
 func (s *Spec) mark(c *Criterion, part string) {
-	step, other := strings.CutPrefix(part, "não funcional:")
+	step, other := strings.CutPrefix(part, "non-functional:")
 	switch step = strings.TrimSpace(step); {
 	case storyID.MatchString(part):
 		c.Stories = append(c.Stories, part)
-	case part == "funcional":
+	case part == "functional":
 		c.Functional = true
 	case other && slices.Contains(Steps, step):
 		c.Step = step
 	case part != "":
-		s.broken = append(s.broken, fmt.Sprintf("%s tem uma marca que não conheço: %q. Etapas aceitas: %s", c.ID, part, strings.Join(Steps, ", ")))
+		s.broken = append(s.broken, fmt.Sprintf("%s has a mark that is unknown: %q. Accepted steps: %s", c.ID, part, strings.Join(Steps, ", ")))
 	}
 }
 
 // Problems lists what stops the spec from being reviewed.
 func (s Spec) Problems(maxCriteria int) []string {
 	p := slices.Clone(s.broken)
-	for name, v := range map[string]string{"o título": s.Title, `a linha "Objetivo:"`: s.Goal, `a linha "Para o usuário:"`: s.ForUser} {
+	for name, v := range map[string]string{"the title": s.Title, `the line "Goal:"`: s.Goal, `the line "For the user:"`: s.ForUser} {
 		if v == "" {
-			p = append(p, "falta "+name)
+			p = append(p, "missing "+name)
 		}
 	}
 	slices.Sort(p)
 	if len(s.Stories) == 0 {
-		p = append(p, "nenhuma história (US-01)")
+		p = append(p, "no story (US-01)")
 	}
 	if len(s.Criteria) == 0 {
-		p = append(p, "nenhum critério de aceite (AC-01)")
+		p = append(p, "no acceptance criterion (AC-01)")
 	}
 	if n := len(s.Criteria); n > maxCriteria {
-		p = append(p, fmt.Sprintf("%d critérios de aceite, e o limite é %d. Divida a spec em duas", n, maxCriteria))
+		p = append(p, fmt.Sprintf("%d acceptance criteria, and the limit is %d. Split the spec in two", n, maxCriteria))
 	}
 	return append(append(p, s.repeated()...), s.links()...)
 }
@@ -135,7 +135,7 @@ func (s Spec) repeated() []string {
 	seen := map[string]bool{}
 	for _, id := range slices.Concat(s.Stories, s.Constraints, s.IDs()) {
 		if seen[id] {
-			p = append(p, id+" aparece duas vezes")
+			p = append(p, id+" appears twice")
 		}
 		seen[id] = true
 	}
@@ -146,14 +146,14 @@ func (s Spec) links() []string {
 	var p []string
 	for _, c := range s.Criteria {
 		if c.Text == "" {
-			p = append(p, c.ID+" está vazio")
+			p = append(p, c.ID+" is empty")
 		}
 		if len(c.Stories) == 0 {
-			p = append(p, c.ID+" não aponta uma história")
+			p = append(p, c.ID+" does not point to a story")
 		}
 		for _, st := range c.Stories {
 			if !slices.Contains(s.Stories, st) {
-				p = append(p, c.ID+" aponta "+st+", que não existe")
+				p = append(p, c.ID+" points to "+st+", which does not exist")
 			}
 		}
 	}

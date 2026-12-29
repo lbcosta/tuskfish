@@ -57,7 +57,7 @@ func Read(dir, name string) (string, error) {
 		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("%s não é um arquivo comum", name)
+		return "", fmt.Errorf("%s is not a regular file", name)
 	}
 	b, err := root.ReadFile(name)
 	return string(b), err
@@ -103,7 +103,7 @@ func List(dir, folder string) ([]string, error) {
 			return err
 		}
 		if !e.Type().IsRegular() {
-			return fmt.Errorf("%s não é um arquivo comum", p)
+			return fmt.Errorf("%s is not a regular file", p)
 		}
 		out = append(out, p)
 		return nil

@@ -178,7 +178,7 @@ func constitutionFiles(before, after string) ([]string, error) {
 	for _, f := range files {
 		text, err := workspace.Read(after, f)
 		if err != nil {
-			return nil, fmt.Errorf("a entrevista terminou sem o %s: %w", f, err)
+			return nil, fmt.Errorf("the interview ended without %s: %w", f, err)
 		}
 		if old, err := workspace.Read(before, f); err != nil || old != text {
 			out = append(out, f)

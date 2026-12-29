@@ -3,7 +3,7 @@ name: spec
 description: Interviews the maintainer and writes the spec of a feature.
 argument-hint: specs folder of the feature
 ---
-Interview the maintainer and write the spec of one feature in `$ARGUMENTS/spec.md`. Talk and write in Brazilian Portuguese, in plain words. You can write only inside `$ARGUMENTS`; the rest of the project is read-only.
+Interview the maintainer and write the spec of one feature in `$ARGUMENTS/spec.md`. Talk with the maintainer in Brazilian Portuguese, in plain words. Write the spec in English, in plain words too, and keep the texts of the application's screens in Brazilian Portuguese, between quotes, exactly as the user will see them. You can write only inside `$ARGUMENTS`; the rest of the project is read-only.
 
 If `$ARGUMENTS/spec.md` exists, continue from it. If `/review/spec.md` exists, an independent reviewer read the spec and found gaps: read it, settle each gap with the maintainer, and update the spec.
 
@@ -21,36 +21,36 @@ If `$ARGUMENTS/spec.md` exists, continue from it. If `/review/spec.md` exists, a
 Keep these labels exactly, because a script reads them:
 
 ```
-# Título da feature
+# Title of the feature
 
-Objetivo: o porquê, em uma ou duas frases.
+Goal: the reason, in one or two sentences.
 
-Para o usuário: uma linha sem jargão com o que muda para quem usa. Vai para o changelog.
+For the user: one line without jargon with what changes for whoever uses it. It goes to the changelog.
 
-## Histórias
+## Stories
 
-- US-01: Como ..., quero ..., para ...
+- US-01: As ..., I want ..., so that ...
 
-## Restrições
+## Constraints
 
 - CON-01: ...
 
-## Critérios de aceite
+## Acceptance criteria
 
-- AC-01 (US-01, funcional): ...
-- AC-02 (US-01, não funcional: segurança): ...
+- AC-01 (US-01, functional): ...
+- AC-02 (US-01, non-functional: security): ...
 ```
 
 - At most {{.MaxCriteria}} criteria. If it needs more, propose splitting the feature in two.
 - A functional criterion becomes an automated test. State the starting data, the action and the exact result: texts, numbers, status codes.
 - A refusal says the exact message and that nothing changed.
-- A criterion that is not functional names the step that measures it: `estático`, `dependências`, `segurança`, `convergência` or `medição`.
+- A criterion that is not functional names the step that measures it: `static`, `dependencies`, `security`, `convergence` or `measurement`.
 - No technical detail: no file, function, package or database names.
 
 ## Diagrams
 
-If the feature changes a process or the states of an entity, write the expected version in `$ARGUMENTS/diagrams.md`, as Mermaid, with labels in Portuguese and names taken from the code in English. Otherwise, do not create the file.
+If the feature changes a process or the states of an entity, write the expected version in `$ARGUMENTS/diagrams.md`, as Mermaid, in English, with names taken from the code. Otherwise, do not create the file.
 
 ## End
 
-Show a short summary: the goal, the criteria and what was left out. Then tell the maintainer to leave with `/exit` and run `tuskfish check {{.ID}}`.
+Show a short summary in Brazilian Portuguese: the goal, the criteria and what was left out. Then tell the maintainer to leave with `/exit` and run `tuskfish check {{.ID}}`.

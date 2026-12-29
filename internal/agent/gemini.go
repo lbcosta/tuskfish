@@ -94,7 +94,7 @@ func readGemini(stream io.Reader, s Session, out *Outcome) error {
 	}
 	r := envelope(last)
 	if r == nil {
-		out.Problem = "a sessão terminou sem resultado"
+		out.Problem = "the session ended without a result"
 		return nil
 	}
 	return r.fill(s, out)
@@ -156,10 +156,10 @@ func (r geminiResult) fill(s Session, out *Outcome) error {
 	}
 	var p []string
 	if r.Status != "SUCCESS" {
-		p = append(p, "terminou com "+r.Status+": "+short(failure))
+		p = append(p, "ended with "+r.Status+": "+short(failure))
 	}
 	if len(out.Denied) > 0 {
-		p = append(p, "ação negada: "+strings.Join(out.Denied, ", "))
+		p = append(p, "action denied: "+strings.Join(out.Denied, ", "))
 	}
 	out.Problem = strings.Join(p, "; ")
 	return nil

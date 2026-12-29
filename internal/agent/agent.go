@@ -84,16 +84,16 @@ type QuotaError struct {
 func (e QuotaError) Error() string {
 	when := ""
 	if !e.Resets.IsZero() {
-		when = ". Ela volta em " + e.Resets.Local().Format("02/01 às 15:04")
+		when = ". It comes back on " + e.Resets.Local().Format("Jan 2 at 15:04")
 	}
-	return "a cota acabou durante a sessão do agente " + e.Agent + when
+	return "the quota ran out during the session of agent " + e.Agent + when
 }
 
 // InvalidError means the session ran but its answer cannot be used.
 type InvalidError struct{ Agent, Problem string }
 
 func (e InvalidError) Error() string {
-	return fmt.Sprintf("a resposta do agente %s não vale: %s", e.Agent, e.Problem)
+	return fmt.Sprintf("the answer of agent %s is not valid: %s", e.Agent, e.Problem)
 }
 
 // Ask opens a session and reads its answer as T. An invalid answer gets one
@@ -188,7 +188,7 @@ func (r *Runner) execute(ctx context.Context, b sandbox.Box, step string, out *O
 		return nil, nil, err
 	}
 	if failure != nil && !errors.Is(failure, sandbox.ErrTimeout) {
-		failure = fmt.Errorf("o programa do agente terminou com erro (%w): %s", failure, short(msg.String()))
+		failure = fmt.Errorf("the agent's program ended with an error (%w): %s", failure, short(msg.String()))
 	}
 	return &stream, failure, nil
 }

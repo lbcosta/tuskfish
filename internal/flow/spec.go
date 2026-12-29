@@ -37,7 +37,7 @@ func (f *Flow) Check(ctx context.Context, skipReview bool) error {
 		return err
 	}
 	if hash == f.Feature.ApprovedSpec {
-		f.say("Esta versão da spec já foi aprovada.")
+		f.say("This version of the spec is already approved.")
 		return nil
 	}
 	if err := f.checkSpec(s, hash); err != nil {
@@ -71,15 +71,15 @@ func (f *Flow) checkSpec(s spec.Spec, hash string) error {
 		return err
 	}
 	if len(problems) > 0 {
-		return f.stop("chat", "A spec não passou na conferência:\n- %s", strings.Join(problems, "\n- "))
+		return f.stop("chat", "The spec did not pass the check:\n- %s", strings.Join(problems, "\n- "))
 	}
-	f.say("Conferência da spec: %d critérios, tudo certo.", len(s.Criteria))
+	f.say("Spec check: %d criteria, all good.", len(s.Criteria))
 	return nil
 }
 
 // outOfRounds keeps the last blockers and hands the decision to the maintainer.
 func (f *Flow) outOfRounds(hash string) {
-	f.say("O Gemini já leu esta spec %d vezes, o limite do workflow.yaml. Não vou chamar de novo: a decisão é sua.", f.Feature.SpecRounds)
+	f.say("Gemini already read this spec %d times, the limit in workflow.yaml. It will not be called again: the decision is yours.", f.Feature.SpecRounds)
 	last := feature.Review{Hash: hash}
 	if r := f.Feature.SpecReview; r != nil {
 		last.Blockers, last.Observations = r.Blockers, r.Observations
@@ -100,7 +100,7 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 	if err := workspace.Write(dir, f.Feature.Spec(), text); err != nil {
 		return err
 	}
-	f.say("O Gemini está lendo a spec, sem ter visto a entrevista...")
+	f.say("Gemini is reading the spec, without having seen the interview...")
 	request := "Review the spec in " + f.Feature.Spec() + ".\n\n" + prompt("blocking.md")
 	got, _, err := agent.Ask[specGaps](ctx, f.Agents, f.session("goldfish-spec", "goldfish-spec", dir, request))
 	if err != nil {
@@ -108,7 +108,7 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 	}
 	r := feature.Review{Hash: hash, Observations: got.Observations}
 	for _, b := range got.Blockers {
-		r.Blockers = append(r.Blockers, fmt.Sprintf("%s: %s Sugestão: %s", b.Criterion, b.Problem, b.Suggestion))
+		r.Blockers = append(r.Blockers, fmt.Sprintf("%s: %s Suggestion: %s", b.Criterion, b.Problem, b.Suggestion))
 	}
 	f.Feature.SpecReview = &r
 	f.Feature.SpecRounds++
@@ -126,18 +126,18 @@ func (f *Flow) reviewed() error {
 		return err
 	}
 	if r.Skipped {
-		f.say("Leitura do Gemini desligada nesta feature, pelo sorteio.")
+		f.say("Gemini's reading is off for this feature, by the draw.")
 	}
 	for _, o := range r.Observations {
-		f.say("Observação: %s", o)
+		f.say("Note: %s", o)
 	}
 	if len(r.Blockers) > 0 && f.Feature.SpecRounds < f.Config.Goldfish.MaxRounds {
-		return f.stop("chat", "O Gemini achou %d lacuna(s):\n- %s\nA conversa vai receber esta lista.", len(r.Blockers), strings.Join(r.Blockers, "\n- "))
+		return f.stop("chat", "Gemini found %d gap(s):\n- %s\nThe interview will receive this list.", len(r.Blockers), strings.Join(r.Blockers, "\n- "))
 	}
 	for _, b := range r.Blockers {
-		f.say("Lacuna em aberto: %s", b)
+		f.say("Open gap: %s", b)
 	}
-	f.say("\nSua vez: leia a spec em %s\nSe estiver certa: tuskfish approve %s", f.path(f.Feature.Spec()), f.Feature.ID)
+	f.say("\nYour turn: read the spec at %s\nIf it is right: tuskfish approve %s", f.path(f.Feature.Spec()), f.Feature.ID)
 	return nil
 }
 
@@ -148,13 +148,13 @@ func (f *Flow) writeReview(r feature.Review) error {
 	if err := os.MkdirAll(ReviewDir(f.Feature), 0o700); err != nil {
 		return err
 	}
-	text := "# Revisão da spec\n\n## Lacunas\n\n" + bullets(r.Blockers) + "\n## Observações\n\n" + bullets(r.Observations)
+	text := "# Spec review\n\n## Gaps\n\n" + bullets(r.Blockers) + "\n## Notes\n\n" + bullets(r.Observations)
 	return workspace.Write(ReviewDir(f.Feature), "spec.md", text)
 }
 
 func bullets(lines []string) string {
 	if len(lines) == 0 {
-		return "Nenhuma.\n"
+		return "None.\n"
 	}
 	return "- " + strings.Join(lines, "\n- ") + "\n"
 }
@@ -171,16 +171,16 @@ func (f *Flow) Approve(ctx context.Context) error {
 	}
 	r := f.Feature.SpecReview
 	if r == nil || r.Hash != hash {
-		return f.stop("check", "Esta versão da spec ainda não passou na conferência.")
+		return f.stop("check", "This version of the spec has not passed the check yet.")
 	}
-	question := "Você leu a spec e aprova?"
+	question := "Have you read the spec, and do you approve it?"
 	if len(r.Blockers) > 0 {
-		question = fmt.Sprintf("A spec ainda tem %d lacuna(s) apontada(s) pelo Gemini. Aprova mesmo assim?", len(r.Blockers))
+		question = fmt.Sprintf("The spec still has %d gap(s) that Gemini reported. Do you approve it anyway?", len(r.Blockers))
 	}
-	f.say("Feature %s: %s, com %d critérios.\n%s", f.Feature.ID, s.Title, len(s.Criteria), f.path(f.Feature.Spec()))
+	f.say("Feature %s: %s, with %d criteria.\n%s", f.Feature.ID, s.Title, len(s.Criteria), f.path(f.Feature.Spec()))
 	yes, err := f.Ask.Yes(question)
 	if err != nil || !yes {
-		return or(err, f.stop("chat", "Spec não aprovada."))
+		return or(err, f.stop("chat", "Spec not approved."))
 	}
 	return f.specApproved(ctx, hash)
 }
@@ -199,7 +199,7 @@ func (f *Flow) specApproved(ctx context.Context, hash string) error {
 	}
 	// The approval is of the text read above, not of one changed meanwhile.
 	if now, err := workspace.Hash(f.Feature.Tree, files); err != nil || now != hash {
-		return or(err, f.stop("check", "A spec mudou enquanto você aprovava."))
+		return or(err, f.stop("check", "The spec changed while you were approving it."))
 	}
 	again := f.Feature.ApprovedSpec != ""
 	if err := f.commit(ctx, "docs: add the spec of feature "+f.Feature.ID, files...); err != nil {
@@ -231,7 +231,7 @@ func (f *Flow) intact(ctx context.Context) error {
 		return err
 	}
 	if head != f.Feature.Head {
-		return f.stop("run", "A branch %s tem um commit que o tuskfish não fez (%s). Tire esse commit antes de seguir.", f.Feature.Branch, head[:8])
+		return f.stop("run", "Branch %s has a commit that tuskfish did not make (%s). Remove that commit before going on.", f.Feature.Branch, head[:8])
 	}
 	return nil
 }
@@ -244,7 +244,7 @@ func (f *Flow) clean(ctx context.Context) error {
 	}
 	if status != "" {
 		lines := strings.Split(status, "\n")
-		return f.stop("run", "Há mudança fora do tuskfish em %s:\n%s", f.Feature.Tree, strings.Join(lines[:min(len(lines), 10)], "\n"))
+		return f.stop("run", "There are changes made outside tuskfish in %s:\n%s", f.Feature.Tree, strings.Join(lines[:min(len(lines), 10)], "\n"))
 	}
 	return nil
 }

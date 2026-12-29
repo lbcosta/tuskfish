@@ -20,9 +20,9 @@ func main() {
 	defer stop()
 	c := cli.CLI{Ask: ask.New(os.Stdin, os.Stdout), Out: os.Stdout, Docker: sandbox.Docker{Log: os.Stdout}}
 	if err := c.Run(ctx, os.Args[1:]); err != nil {
-		word := "ERRO"
+		word := "ERROR"
 		if _, ok := errors.AsType[flow.Stop](err); ok {
-			word = "PAROU"
+			word = "STOPPED"
 		}
 		fmt.Fprintf(os.Stderr, "%s: %v\n", word, err)
 		stop()

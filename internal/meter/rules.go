@@ -18,10 +18,10 @@ const FixedSentence = "Com o plano aprovado, implemente, escreva os testes e rod
 // phase of the app it also draws whether Gemini reads this spec.
 func (s *Store) AddRequest(r Request) (string, error) {
 	if slices.Contains([]string{r.Want, r.Purpose, r.Done, r.Avoid}, "") {
-		return "", errors.New("o pedido tem campo vazio")
+		return "", errors.New("the request has an empty field")
 	}
 	if !slices.Contains([]string{Pilot, App, Tiebreak, Extra}, r.Phase) {
-		return "", fmt.Errorf("fase desconhecida: %s", r.Phase)
+		return "", fmt.Errorf("unknown phase: %s", r.Phase)
 	}
 	st, err := s.State()
 	if err != nil {
@@ -70,16 +70,16 @@ func (s *Store) AddChange(feature string, c Change) (string, error) {
 		return "", err
 	}
 	if !slices.Contains([]string{DuringPlan, DuringPR, AfterMerge}, c.When) {
-		return "", fmt.Errorf("momento desconhecido: %s", c.When)
+		return "", fmt.Errorf("unknown moment: %s", c.When)
 	}
 	if slices.ContainsFunc([]string{Tuskfish, Simple}, func(flow string) bool { v := f.Flows[flow]; return v != nil && v.Second }) {
-		return "", errors.New("a ideia surgiu na segunda versão: a primeira já terminou sem ela. Anote para depois da comparação, sem entregar agora")
+		return "", errors.New("the idea came up in the second version: the first one already ended without it. Note it for after the comparison, and do not build it now")
 	}
 	if c.Contradicts != "" && !strings.Contains(plain(f.Request.text()), plain(c.Contradicts)) {
-		return "", fmt.Errorf("esta frase não está no pedido %s: %q", feature, c.Contradicts)
+		return "", fmt.Errorf("this sentence is not in request %s: %q", feature, c.Contradicts)
 	}
 	if len(f.Changes) >= 26 {
-		return "", errors.New("pedidos novos demais para uma feature")
+		return "", errors.New("too many new requests for one feature")
 	}
 	c.ID = feature + "abcdefghijklmnopqrstuvwxyz"[len(f.Changes):][:1]
 	_, err = s.Log.Append("change", feature, "", c)
@@ -100,10 +100,10 @@ func (s *Store) DrawOrder(phase string) (string, error) {
 		return "", err
 	}
 	if phase != Tiebreak && phase != Extra {
-		return "", fmt.Errorf("a fase %s não tem sorteio de ordem", phase)
+		return "", fmt.Errorf("phase %s has no order to draw", phase)
 	}
 	if _, done := st.Drawn[phase]; done {
-		return "", errors.New("a ordem desta fase já foi sorteada")
+		return "", errors.New("the order of this phase was already drawn")
 	}
 	var ids []string
 	for _, id := range st.Order {
@@ -112,7 +112,7 @@ func (s *Store) DrawOrder(phase string) (string, error) {
 		}
 	}
 	if len(ids) != 6 {
-		return "", fmt.Errorf("a fase precisa de 6 pedidos escritos antes do sorteio, e há %d", len(ids))
+		return "", fmt.Errorf("the phase needs 6 written requests before the draw, and there are %d", len(ids))
 	}
 	n, err := s.Pick(6)
 	if err != nil {
@@ -150,7 +150,7 @@ func (s *Store) Start(feature, flow, commit string) (*Feature, error) {
 
 func checkFlow(flow string) error {
 	if flow != Tuskfish && flow != Simple {
-		return fmt.Errorf("fluxo desconhecido: %s. Use %s ou %s", flow, Tuskfish, Simple)
+		return fmt.Errorf("unknown flow: %s. Use %s or %s", flow, Tuskfish, Simple)
 	}
 	return nil
 }
@@ -158,7 +158,7 @@ func checkFlow(flow string) error {
 func (st *State) checkOpen(flow string) error {
 	for _, id := range st.Order {
 		if v := st.Features[id].Flows[flow]; v != nil && v.Finished == nil {
-			return fmt.Errorf("a feature %s ainda está aberta neste fluxo. Termine com: meter finish %s %s", id, id, flow)
+			return fmt.Errorf("feature %s is still open on this flow. End it with: meter finish %s %s", id, id, flow)
 		}
 	}
 	return nil
@@ -166,7 +166,7 @@ func (st *State) checkOpen(flow string) error {
 
 func checkOnce(f *Feature, flow string) error {
 	if f.Flows[flow] != nil {
-		return fmt.Errorf("a feature %s já foi feita neste fluxo", f.ID)
+		return fmt.Errorf("feature %s was already done on this flow", f.ID)
 	}
 	return nil
 }
@@ -179,14 +179,14 @@ func (st *State) checkOrder(f *Feature, flow string) error {
 	case Tiebreak, Extra:
 		drawn, ok := st.Drawn[f.Request.Phase]
 		if !ok && f.counted() {
-			return fmt.Errorf("a ordem desta fase ainda não foi sorteada. Rode: meter order %s", f.Request.Phase)
+			return fmt.Errorf("the order of this phase was not drawn yet. Run: meter order %s", f.Request.Phase)
 		}
 		if drawn.TuskfishFirst != f.ID {
 			first = Simple
 		}
 	}
 	if flow != first && f.Flows[first] == nil {
-		return fmt.Errorf("a feature %s começa pelo fluxo %s", f.ID, first)
+		return fmt.Errorf("feature %s starts with the %s flow", f.ID, first)
 	}
 	return nil
 }
@@ -198,11 +198,11 @@ func (s *Store) checkNight(f *Feature, flow string) error {
 		return nil
 	}
 	if v.Finished == nil {
-		return fmt.Errorf("a primeira versão da feature %s ainda não terminou", f.ID)
+		return fmt.Errorf("the first version of feature %s has not ended yet", f.ID)
 	}
 	day := func(t time.Time) string { return t.Local().Format(time.DateOnly) }
 	if day(*v.Finished) == day(s.Now()) {
-		return errors.New("a primeira versão terminou hoje. Entre as duas precisa passar uma noite")
+		return errors.New("the first version ended today. A night must pass between the two")
 	}
 	return nil
 }
@@ -218,7 +218,7 @@ func (s *Store) open(feature, flow string) (*Feature, *Version, error) {
 	}
 	v := f.Flows[flow]
 	if v == nil || v.Finished != nil {
-		return nil, nil, fmt.Errorf("a feature %s não está aberta no fluxo %s", feature, flow)
+		return nil, nil, fmt.Errorf("feature %s is not open on the %s flow", feature, flow)
 	}
 	return f, v, nil
 }
@@ -229,7 +229,7 @@ func (s *Store) AddCorrection(feature, flow string, c Correction) error {
 		return err
 	}
 	if !slices.Contains([]string{"rework", "new", "unknown"}, c.Class) {
-		return fmt.Errorf("classificação desconhecida: %s", c.Class)
+		return fmt.Errorf("unknown classification: %s", c.Class)
 	}
 	_, err := s.Log.Append("correction", feature, flow, c)
 	return err
@@ -268,7 +268,7 @@ func (s *Store) usage(feature, flow string) (Usage, error) {
 	}
 	sort.Strings(u.Models)
 	if len(calls) == 0 {
-		u.Problem = "nenhuma chamada na telemetria"
+		u.Problem = "no call in the telemetry"
 		return u, nil
 	}
 	u.USD = &total
@@ -281,7 +281,7 @@ func (s *Store) CloseVersion(feature, flow string, fin Finish) (Usage, error) {
 		return Usage{}, err
 	}
 	if !fin.Delivered && fin.Reason == "" {
-		return Usage{}, errors.New("uma versão que parou sem merge precisa do motivo")
+		return Usage{}, errors.New("a version that stopped without a merge needs the reason")
 	}
 	u, err := s.usage(feature, flow)
 	if err != nil {
@@ -297,7 +297,7 @@ func (s *Store) CloseVersion(feature, flow string, fin Finish) (Usage, error) {
 func Message(f *Feature) string {
 	var b strings.Builder
 	r := f.Request
-	for _, p := range [][2]string{{"O que quero", r.Want}, {"Para que serve", r.Purpose}, {"Como sei que ficou pronto", r.Done}, {"O que não quero", r.Avoid}} {
+	for _, p := range [][2]string{{"What I want", r.Want}, {"What it is for", r.Purpose}, {"How I know it is ready", r.Done}, {"What I do not want", r.Avoid}} {
 		fmt.Fprintf(&b, "%s: %s\n", p[0], p[1])
 	}
 	for _, c := range f.Changes {

@@ -13,7 +13,7 @@ import (
 // Plan is what the plan agent answers.
 type Plan struct {
 	Approach  string     `json:"approach" doc:"Technical approach, in English, as Markdown without a title."`
-	SummaryPT string     `json:"summary_pt" doc:"Summary for the maintainer, in Brazilian Portuguese, at most 8 short plain lines: what will be built, what data or API changes, what is hard to undo."`
+	Summary   string     `json:"summary" doc:"In English. Summary for the maintainer, at most 8 short plain lines: what will be built, what data or API changes, what is hard to undo."`
 	Seams     []Seam     `json:"seams" doc:"Points of the code where the tests plug in."`
 	Criteria  []Row      `json:"criteria" doc:"One row per acceptance criterion."`
 	Upkeep    []Upkeep   `json:"upkeep" doc:"Refactors and chores needed before the criteria. Usually empty."`
@@ -81,7 +81,7 @@ var (
 // Problems lists what the plan agent must fix.
 func (p Plan) Problems(s spec.Spec) []string {
 	var out []string
-	for name, v := range map[string]string{"approach": p.Approach, "summary_pt": p.SummaryPT} {
+	for name, v := range map[string]string{"approach": p.Approach, "summary": p.Summary} {
 		if strings.TrimSpace(v) == "" {
 			out = append(out, name+" is empty")
 		}
@@ -162,20 +162,20 @@ func (p Plan) cycle() []string {
 func (p Plan) NeedsApproval(allowedMCPs []string) []string {
 	var out []string
 	if strings.TrimSpace(p.DataModel) != "" {
-		out = append(out, "muda os dados guardados")
+		out = append(out, "changes the stored data")
 	}
 	if len(p.Contracts) > 0 {
-		out = append(out, "muda o contrato da API")
+		out = append(out, "changes the API contract")
 	}
 	for _, a := range p.ADRs {
-		out = append(out, "registra uma decisão difícil de desfazer: "+a.Title)
+		out = append(out, "records a decision that is hard to undo: "+a.Title)
 	}
 	for _, k := range p.Packages {
-		out = append(out, "traz um pacote novo: "+k.Path)
+		out = append(out, "brings a new package: "+k.Path)
 	}
 	for _, m := range p.MCPs {
 		if !slices.Contains(allowedMCPs, m) {
-			out = append(out, "pede um MCP fora da lista do projeto: "+m)
+			out = append(out, "asks for an MCP outside the project's list: "+m)
 		}
 	}
 	return out

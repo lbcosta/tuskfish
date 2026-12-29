@@ -35,16 +35,16 @@ type Doctor struct {
 }
 
 // ErrFailed means at least one check failed. The details were printed.
-var ErrFailed = errors.New("o ambiente não está pronto. Corrija o que aparece como FALHOU")
+var ErrFailed = errors.New("the environment is not ready. Fix what shows as FAILED")
 
 // Run prints every check and fails if any did.
 func (d Doctor) Run(ctx context.Context) error {
 	ok := true
 	show := func(lines []Line) {
 		for _, l := range lines {
-			word := "PASSOU"
+			word := "PASSED"
 			if !l.OK {
-				word, ok = "FALHOU", false
+				word, ok = "FAILED", false
 			}
 			_, _ = fmt.Fprintf(d.Out, "%s  %s\n", word, l.Text)
 		}
@@ -67,29 +67,29 @@ func result(err error, good string) Line {
 func (d Doctor) project(ctx context.Context) []Line {
 	_, _, gh := d.Repo.GitHub(ctx)
 	lines := []Line{
-		result(gh, "o projeto está no GitHub"),
-		result(NoClaudeFile(d.Repo.Dir), "nenhum CLAUDE.md tira o lugar do AGENTS.md"),
-		result(MemoryOff(d.Repo.Dir), "a memória automática do Claude está desligada"),
-		result(exists(d.Repo.Dir, "constitution.md", "a entrevista da constituição"), "a constituição existe"),
+		result(gh, "the project is on GitHub"),
+		result(NoClaudeFile(d.Repo.Dir), "no CLAUDE.md takes the place of AGENTS.md"),
+		result(MemoryOff(d.Repo.Dir), "Claude's automatic memory is off"),
+		result(exists(d.Repo.Dir, "constitution.md", "the constitution interview"), "the constitution exists"),
 	}
 	c, err := config.Load(filepath.Join(d.Repo.Dir, config.File))
-	lines = append(lines, result(err, "o "+config.File+" é válido"))
+	lines = append(lines, result(err, "o "+config.File+" is valid"))
 	if err != nil {
 		return lines
 	}
 	if p := c.Pending(); len(p) > 0 {
-		lines = append(lines, Line{Text: "falta escolher no " + config.File + " o modelo de: " + strings.Join(p, ", ")})
+		lines = append(lines, Line{Text: "choose in " + config.File + " the model of: " + strings.Join(p, ", ")})
 	}
 	files, err := d.Repo.Git(ctx, "ls-files", "-co", "--exclude-standard", "--", "AGENTS.md", "*/AGENTS.md")
 	if err == nil {
 		err = AgentsSize(d.Repo.Dir, strings.Fields(files), c.Context.MaxLines)
 	}
-	return append(lines, result(err, "o AGENTS.md está dentro do limite de linhas"))
+	return append(lines, result(err, "AGENTS.md is within the line limit"))
 }
 
 func exists(root, name, how string) error {
 	if _, err := os.Stat(filepath.Join(root, name)); err != nil {
-		return fmt.Errorf("falta o %s. Ele nasce com %s", name, how)
+		return fmt.Errorf("%s is missing. It comes from %s", name, how)
 	}
 	return nil
 }
@@ -104,7 +104,7 @@ func NoClaudeFile(root string) error {
 		}
 		for _, e := range entries {
 			if slices.Contains([]string{"claude.md", "claude.local.md"}, strings.ToLower(e.Name())) {
-				return fmt.Errorf("%s faz o Claude ignorar o AGENTS.md. Tire esse arquivo", filepath.Join(dir, e.Name()))
+				return fmt.Errorf("%s makes Claude ignore AGENTS.md. Remove that file", filepath.Join(dir, e.Name()))
 			}
 		}
 		if dir == filepath.Dir(dir) {
@@ -117,16 +117,16 @@ func NoClaudeFile(root string) error {
 func MemoryOff(root string) error {
 	b, err := os.ReadFile(filepath.Join(root, ".claude", "settings.json"))
 	if err != nil {
-		return errors.New("falta o .claude/settings.json. Rode: tuskfish init")
+		return errors.New(".claude/settings.json is missing. Run: tuskfish init")
 	}
 	var s struct {
 		AutoMemoryEnabled *bool `json:"autoMemoryEnabled"`
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
-		return fmt.Errorf(".claude/settings.json inválido: %w", err)
+		return fmt.Errorf("invalid .claude/settings.json: %w", err)
 	}
 	if s.AutoMemoryEnabled == nil || *s.AutoMemoryEnabled {
-		return errors.New(`o .claude/settings.json precisa de "autoMemoryEnabled": false`)
+		return errors.New(`.claude/settings.json needs "autoMemoryEnabled": false`)
 	}
 	return nil
 }
@@ -134,7 +134,7 @@ func MemoryOff(root string) error {
 // AgentsSize fails if there is no AGENTS.md or one of them is too long.
 func AgentsSize(root string, files []string, limit int) error {
 	if !slices.Contains(files, "AGENTS.md") {
-		return errors.New("falta o AGENTS.md. Rode: tuskfish init")
+		return errors.New("AGENTS.md is missing. Run: tuskfish init")
 	}
 	for _, f := range files {
 		b, err := os.ReadFile(filepath.Join(root, f))
@@ -142,7 +142,7 @@ func AgentsSize(root string, files []string, limit int) error {
 			return err
 		}
 		if n := bytes.Count(b, []byte("\n")); n > limit {
-			return fmt.Errorf("o %s tem %d linhas, e o limite é %d", f, n, limit)
+			return fmt.Errorf("%s has %d lines, and the limit is %d", f, n, limit)
 		}
 	}
 	return nil
@@ -151,20 +151,20 @@ func AgentsSize(root string, files []string, limit int) error {
 func (d Doctor) machine(ctx context.Context) []Line {
 	var lines []Line
 	_, err := d.Logins.Claude()
-	good := "login do Claude"
+	good := "Claude login"
 	if at, e := d.Logins.ClaudeExpires(); err == nil && e == nil {
-		good += ", vale até " + at.Format("02/01/2006")
+		good += ", valid until " + at.Format("2006-01-02")
 		if time.Until(at) < 15*24*time.Hour {
-			good += ". Renove logo com: tuskfish login claude"
+			good += ". Renew it soon with: tuskfish login claude"
 		}
 	}
 	lines = append(lines, result(err, good))
 	_, err = d.Logins.Gemini()
-	lines = append(lines, result(err, "login do Gemini"))
+	lines = append(lines, result(err, "Gemini login"))
 	if err := d.Docker.EnsureNetwork(ctx); err != nil {
 		return append(lines, Line{Text: err.Error()})
 	}
-	lines = append(lines, Line{OK: true, Text: "rede dos agentes isolada, com o filtro no ar"})
+	lines = append(lines, Line{OK: true, Text: "agents' network isolated, with the filter up"})
 	for _, a := range []struct{ image, command string }{{sandbox.Claude, "claude"}, {sandbox.Gemini, "agy"}} {
 		lines = append(lines, d.container(ctx, a.image, a.command)...)
 	}
@@ -179,19 +179,19 @@ func (d Doctor) container(ctx context.Context, name, command string) []Line {
 	var out bytes.Buffer
 	err = d.Docker.Run(ctx, sandbox.Box{Image: image, Command: []string{command, "--version"}, Stdout: &out, Timeout: time.Minute})
 	version, _, _ := strings.Cut(out.String(), "\n")
-	lines := []Line{result(err, fmt.Sprintf("container do %s: versão %s", name, version))}
+	lines := []Line{result(err, fmt.Sprintf("container of %s: version %s", name, version))}
 	probed, err := Isolation(ctx, d.Docker, image)
 	if err != nil {
 		return append(lines, Line{Text: err.Error()})
 	}
 	for _, l := range probed {
 		if !l.OK {
-			l.Text = "container do " + name + ": " + l.Text
+			l.Text = "container of " + name + ": " + l.Text
 			lines = append(lines, l)
 		}
 	}
 	if !slices.ContainsFunc(probed, func(l Line) bool { return !l.OK }) {
-		lines = append(lines, Line{OK: true, Text: fmt.Sprintf("container do %s: %d tentativas de escapar, nenhuma funcionou", name, len(probed))})
+		lines = append(lines, Line{OK: true, Text: fmt.Sprintf("container of %s: %d attempts to escape, none worked", name, len(probed))})
 	}
 	return lines
 }

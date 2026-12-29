@@ -34,7 +34,7 @@ type Flow struct {
 type Stop struct{ Reason, Next string }
 
 func (s Stop) Error() string {
-	return s.Reason + "\nPara continuar: " + s.Next
+	return s.Reason + "\nTo go on: " + s.Next
 }
 
 func (f *Flow) say(format string, args ...any) { _, _ = fmt.Fprintf(f.Out, format+"\n", args...) }
@@ -48,7 +48,7 @@ func (f *Flow) stop(next, format string, args ...any) error {
 func (f *Flow) spec() (spec.Spec, string, error) {
 	text, err := workspace.Read(f.Feature.Tree, f.Feature.Spec())
 	if errors.Is(err, fs.ErrNotExist) {
-		return spec.Spec{}, "", f.stop("chat", "A spec ainda não existe.")
+		return spec.Spec{}, "", f.stop("chat", "The spec does not exist yet.")
 	}
 	if err != nil {
 		return spec.Spec{}, "", err
@@ -93,7 +93,7 @@ func rules(dir string) (string, error) {
 	for _, name := range []string{"constitution.md", "AGENTS.md"} {
 		text, err := workspace.Read(dir, name)
 		if err != nil {
-			return "", fmt.Errorf("não consegui ler o %s: %w", name, err)
+			return "", fmt.Errorf("could not read %s: %w", name, err)
 		}
 		_, _ = fmt.Fprintf(&b, "<file name=%q>\n%s\n</file>\n", name, strings.TrimSpace(text))
 	}

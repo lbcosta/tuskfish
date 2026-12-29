@@ -64,16 +64,16 @@ type bench struct {
 	store feature.Store
 }
 
-const goodSpec = `# Somar
+const goodSpec = `# Add
 
-Objetivo: somar números.
+Goal: add numbers.
 
-Para o usuário: agora dá para somar.
+For the user: adding now works.
 
-- US-01: Como pessoa, quero somar.
+- US-01: As a person, I want to add.
 
-- AC-01 (US-01, funcional): 1 e 2 dão 3.
-- AC-02 (US-01, funcional): texto dá "número inválido".
+- AC-01 (US-01, functional): 1 and 2 give 3.
+- AC-02 (US-01, functional): text gives "número inválido".
 `
 
 func must(t *testing.T, err error) {
@@ -136,13 +136,13 @@ func (b *bench) wantStop(err error, reason, next string) {
 func (b *bench) approveSpec() {
 	b.t.Helper()
 	must(b.t, b.Check(b.t.Context(), false))
-	b.answers("sim")
+	b.answers("yes")
 	must(b.t, b.Approve(b.t.Context()))
 }
 
 func goodPlan() plan.Plan {
 	return plan.Plan{
-		Approach: "One function.", SummaryPT: "Uma função.",
+		Approach: "One function.", Summary: "One function.",
 		Seams:    []plan.Seam{{ID: "SEAM-01", Interface: "func Sum(a, b string) (int, error)", Files: []string{"app.go"}}},
 		Criteria: []plan.Row{{Criterion: "AC-01", Seam: "SEAM-01", DependsOn: []string{}}, {Criterion: "AC-02", Seam: "SEAM-01", DependsOn: []string{}}},
 		Upkeep:   []plan.Upkeep{}, Packages: []plan.Package{}, MCPs: []string{}, TieBreaks: []plan.TieBreak{}, Contracts: []plan.File{}, ADRs: []plan.ADR{},
@@ -152,9 +152,9 @@ func goodPlan() plan.Plan {
 func TestSpecIsCheckedBeforeAnyAgent(t *testing.T) {
 	b := newBench(t)
 	b.cast["goldfish-spec"] = func(string, string) any { t.Error("called for a spec the script refused"); return nil }
-	b.writeSpec(strings.Replace(goodSpec, "Objetivo:", "Meta:", 1))
-	b.wantStop(b.Check(t.Context(), false), "Objetivo", "chat")
-	b.wantStop(b.Approve(t.Context()), "não passou", "check")
+	b.writeSpec(strings.Replace(goodSpec, "Goal:", "Aim:", 1))
+	b.wantStop(b.Check(t.Context(), false), "Goal", "chat")
+	b.wantStop(b.Approve(t.Context()), "has not passed", "check")
 }
 
 func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
@@ -165,21 +165,21 @@ func TestGapsGoBackToTheInterviewUntilTheLimit(t *testing.T) {
 				t.Errorf("%s in the reviewer's copy: %v", name, err)
 			}
 		}
-		return specGaps{Blockers: []specGap{{"AC-01", "E números negativos?", "Aceitar."}}, Observations: []string{}}
+		return specGaps{Blockers: []specGap{{"AC-01", "And negative numbers?", "Accept."}}, Observations: []string{}}
 	}
-	b.wantStop(b.Check(t.Context(), false), "negativos", "chat")
+	b.wantStop(b.Check(t.Context(), false), "negative", "chat")
 	review, err := workspace.Read(ReviewDir(b.Feature), "spec.md")
-	if err != nil || !strings.Contains(review, "negativos") {
+	if err != nil || !strings.Contains(review, "negative") {
 		t.Error(review, err)
 	}
-	b.writeSpec(goodSpec + "\nmudou\n")
+	b.writeSpec(goodSpec + "\nchanged\n")
 	must(t, b.Check(t.Context(), false)) // second and last round: now it is the maintainer's call
 	b.cast["goldfish-spec"] = nil
-	b.writeSpec(goodSpec + "\nmudou de novo\n")
+	b.writeSpec(goodSpec + "\nchanged again\n")
 	must(t, b.Check(t.Context(), false))
-	b.answers("não")
-	b.wantStop(b.Approve(t.Context()), "não aprovada", "chat")
-	if !strings.Contains(b.out.String(), "Aprova mesmo assim?") {
+	b.answers("no")
+	b.wantStop(b.Approve(t.Context()), "not approved", "chat")
+	if !strings.Contains(b.out.String(), "Do you approve it anyway?") {
 		t.Error("open gaps must appear in the question")
 	}
 }
@@ -188,17 +188,17 @@ func TestDrawnFeatureSkipsTheReader(t *testing.T) {
 	b := newBench(t)
 	b.cast["goldfish-spec"] = nil
 	must(t, b.Check(t.Context(), true))
-	b.answers("sim")
+	b.answers("yes")
 	must(t, b.Approve(t.Context()))
 }
 
 func TestChangedSpecLosesTheApproval(t *testing.T) {
 	b := newBench(t)
-	b.wantStop(b.Run(t.Context()), "não está aprovada", "check")
+	b.wantStop(b.Run(t.Context()), "is not approved", "check")
 	b.approveSpec()
-	b.writeSpec(goodSpec + "\nmais\n")
-	b.wantStop(b.Run(t.Context()), "mudou", "check")
-	b.wantStop(b.Approve(t.Context()), "não passou", "check")
+	b.writeSpec(goodSpec + "\nmore\n")
+	b.wantStop(b.Run(t.Context()), "changed", "check")
+	b.wantStop(b.Approve(t.Context()), "has not passed", "check")
 }
 
 func TestPlanGoesOnByItself(t *testing.T) {
@@ -241,19 +241,19 @@ func TestPlanThatNeedsTheMaintainer(t *testing.T) {
 	b.cast["planner"] = func(_, request string) any {
 		p := goodPlan()
 		p.DataModel = "A table."
-		if strings.Contains(request, "sem banco") {
+		if strings.Contains(request, "no database") {
 			p.DataModel, p.ADRs = "", []plan.ADR{{Title: "Keep a file", Content: "Because."}}
 		}
 		return p
 	}
-	b.wantStop(b.Run(t.Context()), "muda os dados", "approve")
-	b.answers("não", "sem banco", "")
-	b.wantStop(b.Approve(t.Context()), "recusado", "run")
+	b.wantStop(b.Run(t.Context()), "changes the stored data", "approve")
+	b.answers("no", "no database", "")
+	b.wantStop(b.Approve(t.Context()), "refused", "run")
 	b.wantStop(b.Run(t.Context()), "Keep a file", "approve")
 	if _, err := workspace.Read(b.Feature.Tree, b.Feature.Folder()+"/data-model.md"); err == nil {
 		t.Error("a file of the refused plan is still there")
 	}
-	b.answers("sim")
+	b.answers("yes")
 	must(t, b.Approve(t.Context()))
 	must(t, b.Run(t.Context()))
 	if !strings.Contains(b.out.String(), "file://"+b.Feature.Tree) {
@@ -265,10 +265,10 @@ func TestForeignChangesStopTheRun(t *testing.T) {
 	b := newBench(t)
 	b.approveSpec()
 	must(t, workspace.Write(b.Feature.Tree, "app.go", "package other\n"))
-	b.wantStop(b.Run(t.Context()), "Há mudança fora", "run")
+	b.wantStop(b.Run(t.Context()), "There are changes made outside", "run")
 	_, err := b.Feature.Repo().Git(t.Context(), "-c", "user.name=x", "-c", "user.email=x@localhost", "commit", "-qam", "x")
 	must(t, err)
-	b.wantStop(b.Run(t.Context()), "não fez", "run")
+	b.wantStop(b.Run(t.Context()), "did not make", "run")
 }
 
 func TestConstitutionKeepsOnlyItsFiles(t *testing.T) {

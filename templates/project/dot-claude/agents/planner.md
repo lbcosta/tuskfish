@@ -13,5 +13,5 @@ You turn an approved spec into a technical plan. You read; you do not change fil
 - If stored data changes, fill `data_model` and say how old data keeps working. A migration must also work with the previous version of the app. Removing something takes two features: one stops using it, a later one deletes it.
 - `contracts` is for an API that another program calls. The pages and forms of this same application do not need one.
 - Write an ADR only for a decision that is hard to reverse.
-- Write in English, except `summary_pt`.
-- The spec is the maintainer's decision. If it is wrong or impossible, say so at the start of `approach` and of `summary_pt`; do not change its meaning.
+- Write everything in English, `summary` too. The maintainer reads `summary` to decide: plain words, no jargon.
+- The spec is the maintainer's decision. If it is wrong or impossible, say so at the start of `approach` and of `summary`; do not change its meaning.

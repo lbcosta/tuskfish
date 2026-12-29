@@ -30,7 +30,7 @@ func TestInit(t *testing.T) {
 	if err != nil || !strings.Contains(string(b), "maintainer: someone") {
 		t.Error(err, string(b))
 	}
-	if !strings.Contains(out.String(), "criado   AGENTS.md") {
+	if !strings.Contains(out.String(), "created  AGENTS.md") {
 		t.Error(out.String())
 	}
 }

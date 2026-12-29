@@ -78,7 +78,7 @@ func TestFeature(t *testing.T) {
 	must(t, workspace.Write(f.Tree, f.Spec(), string(spec)))
 
 	run := &flow.Flow{
-		Feature: f, Config: cfg, Out: t.Output(), Ask: ask.New(strings.NewReader(strings.Repeat("sim\n", 5)), t.Output()),
+		Feature: f, Config: cfg, Out: t.Output(), Ask: ask.New(strings.NewReader(strings.Repeat("yes\n", 5)), t.Output()),
 		Agents: &agent.Runner{Containers: host{Docker: sandbox.Docker{Log: t.Output()}, stand: "claude-haiku-5-5"}, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record},
 	}
 	if err := run.Check(ctx, false); err != nil {

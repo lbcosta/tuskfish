@@ -197,8 +197,8 @@ func TestWholeFeatureFromTheTerminal(t *testing.T) {
 	must(t, step("", "start", "01", "tuskfish"))
 	refuse(t, "unfinished answers", step("1\n", "finish", "01", "tuskfish"))
 	must(t, step("A pausa conta como estudo\n\n1\n", "correction", "01", "tuskfish"))
-	must(t, step("1\nnão sei\n\n", "finish", "01", "tuskfish"))
-	if !strings.Contains(out.String(), "custo ficou em branco") {
+	must(t, step("1\nI don't know\n\n", "finish", "01", "tuskfish"))
+	if !strings.Contains(out.String(), "cost stayed blank") {
 		t.Errorf("no warning about the missing cost:\n%s", out.String())
 	}
 	refuse(t, "a correction after the end", step("x\n\n1\n", "correction", "01", "tuskfish"))

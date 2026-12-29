@@ -18,23 +18,23 @@ import (
 	"github.com/lbcosta/tuskfish/internal/scaffold"
 )
 
-const usageText = `tuskfish: leva uma feature do pedido até o PR.
+const usageText = `tuskfish: takes a feature from the request to the pull request.
 
-  tuskfish init            cria os arquivos do tuskfish no projeto
-  tuskfish login claude    entra com a sua assinatura do Claude
-  tuskfish login gemini    entra com a sua conta do Gemini
-  tuskfish doctor          confere o projeto, o ambiente e o isolamento
+  tuskfish init            creates the files of tuskfish in the project
+  tuskfish login claude    logs in with your Claude subscription
+  tuskfish login gemini    logs in with your Gemini account
+  tuskfish doctor          checks the project, the environment and the isolation
 
-  tuskfish chat constitution   entrevista que escreve a constituição do projeto
-  tuskfish chat                começa uma feature e abre a entrevista da spec
-  tuskfish chat 001            volta à entrevista da feature 001
-  tuskfish check 001           confere a spec e pede a leitura do Gemini
-  tuskfish approve 001         aprova a spec, ou o plano, e segue o trabalho
-  tuskfish run 001             leva a feature adiante, ou retoma de onde parou
+  tuskfish chat constitution   interview that writes the project's constitution
+  tuskfish chat                starts a feature and opens the spec interview
+  tuskfish chat 001            goes back to the interview of feature 001
+  tuskfish check 001           checks the spec and asks Gemini to read it
+  tuskfish approve 001         approves the spec, or the plan, and goes on
+  tuskfish run 001             moves the feature on, or resumes where it stopped
 
-Só para features medidas:
-  tuskfish chat -meter 07          liga a feature ao pedido 07 do medidor
-  tuskfish check -skip-review 001  pula a leitura do Gemini, se o sorteio mandou
+Only for measured features:
+  tuskfish chat -meter 07          links the feature to request 07 of the meter
+  tuskfish check -skip-review 001  skips Gemini's reading, if the draw said so
 `
 
 // CLI runs the commands.
@@ -63,7 +63,7 @@ func (c *CLI) Run(ctx context.Context, args []string) error {
 	}
 	run, ok := commands[args[0]]
 	if !ok {
-		return fmt.Errorf("não conheço o comando %q\n\n%s", args[0], usageText)
+		return fmt.Errorf("unknown command %q\n\n%s", args[0], usageText)
 	}
 	return run(c, ctx, args[1:])
 }
@@ -81,15 +81,15 @@ func (c *CLI) init(ctx context.Context, _ []string) error {
 	}
 	created, kept, err := scaffold.Write(repo.Dir, scaffold.Project, scaffold.Values{Maintainer: owner})
 	for _, f := range created {
-		c.say("criado   %s\n", f)
+		c.say("created  %s\n", f)
 	}
 	for _, f := range kept {
-		c.say("mantido  %s, que já existia\n", f)
+		c.say("kept     %s, which already existed\n", f)
 	}
 	if err != nil {
 		return err
 	}
-	c.say("\nFalta você:\n1. Conferir o %s e escolher os modelos do Gemini\n2. Rodar: tuskfish chat constitution\n3. Rodar: tuskfish doctor\n4. Enviar tudo para a main\n", config.File)
+	c.say("\nLeft for you:\n1. Read %s and choose the Gemini models\n2. Run: tuskfish chat constitution\n3. Run: tuskfish doctor\n4. Push everything to main\n", config.File)
 	return nil
 }
 
@@ -112,7 +112,7 @@ func logins() (login.Store, error) {
 
 func (c *CLI) login(ctx context.Context, args []string) error {
 	if len(args) != 1 {
-		return errors.New("diga qual login: tuskfish login claude, ou tuskfish login gemini")
+		return errors.New("say which login: tuskfish login claude, or tuskfish login gemini")
 	}
 	store, err := logins()
 	if err != nil {
@@ -127,7 +127,7 @@ func (c *CLI) login(ctx context.Context, args []string) error {
 	case "gemini":
 		return c.loginGemini(ctx, store)
 	}
-	return fmt.Errorf("não conheço o login %q", args[0])
+	return fmt.Errorf("unknown login %q", args[0])
 }
 
 func (c *CLI) loginClaude(ctx context.Context, store login.Store) error {
@@ -135,18 +135,18 @@ func (c *CLI) loginClaude(ctx context.Context, store login.Store) error {
 	if err != nil {
 		return err
 	}
-	c.say("Abra o endereço que vai aparecer, entre com a sua conta e siga as instruções.\nNo fim, o Claude mostra uma chave que começa com sk-ant-oat. Copie a chave.\n\n")
+	c.say("Open the address that will appear, log in with your account and follow the instructions.\nAt the end, Claude shows a token that starts with sk-ant-oat. Copy it.\n\n")
 	if err := c.interactive(ctx, sandbox.Box{Image: image, Command: []string{"claude", "setup-token"}}); err != nil {
 		return err
 	}
-	token, err := c.secret("\nCole a chave aqui. Ela não aparece na tela.")
+	token, err := c.secret("\nPaste the token here. It does not show on the screen.")
 	if err != nil {
 		return err
 	}
 	if err := store.SaveClaude(token); err != nil {
 		return err
 	}
-	c.say("Login do Claude guardado. Vale por um ano.\n")
+	c.say("Claude login stored. It is valid for one year.\n")
 	return nil
 }
 
@@ -159,15 +159,15 @@ func (c *CLI) loginGemini(ctx context.Context, store login.Store) error {
 	if err != nil {
 		return err
 	}
-	c.say("O Antigravity vai abrir. Entre com a sua conta do Google e depois saia com /exit.\n\n")
+	c.say("Antigravity will open. Log in with your Google account and then leave with /exit.\n\n")
 	box := sandbox.Box{Image: image, Command: []string{"agy"}, Mounts: []sandbox.Mount{{Host: home, Path: sandbox.Home}}}
 	if err := c.interactive(ctx, box); err != nil {
 		return err
 	}
 	if _, err := store.Gemini(); err != nil {
-		return errors.New("o login do Gemini não foi concluído")
+		return errors.New("the Gemini login was not completed")
 	}
-	c.say("Login do Gemini guardado.\n")
+	c.say("Gemini login stored.\n")
 	return nil
 }
 

@@ -6,25 +6,25 @@ import (
 	"testing"
 )
 
-const good = `# Corrigir gastos
+const good = `# Correct expenses
 
-Objetivo: corrigir erros.
+Goal: correct mistakes.
 
-Para o usuário: dá para corrigir um gasto.
+For the user: an expense can be corrected.
 
-## Histórias
+## Stories
 
-- US-01: Como pessoa, quero corrigir.
+- US-01: As a person, I want to correct.
 
-## Restrições
+## Constraints
 
-- CON-01: Só o último.
+- CON-01: Only the last one.
 
-## Critérios de aceite
+## Acceptance criteria
 
-- AC-01 (US-01, funcional): Mostra "Salvar" (com aspas).
-  Continua aqui.
-- **AC-02** (US-01, não funcional: segurança): Sem falha grave.
+- AC-01 (US-01, functional): Shows "Salvar" (with quotes).
+  Goes on here.
+- **AC-02** (US-01, non-functional: security): No serious flaw.
 `
 
 func TestGoodSpec(t *testing.T) {
@@ -32,31 +32,31 @@ func TestGoodSpec(t *testing.T) {
 	if p := s.Problems(9); len(p) > 0 {
 		t.Fatal(p)
 	}
-	if !slices.Equal(s.Functional(), []string{"AC-01"}) || s.Criteria[1].Step != "segurança" || s.ForUser != "dá para corrigir um gasto." {
+	if !slices.Equal(s.Functional(), []string{"AC-01"}) || s.Criteria[1].Step != "security" || s.ForUser != "an expense can be corrected." {
 		t.Errorf("%+v", s)
 	}
-	if !strings.Contains(s.Criteria[0].Text, "Continua aqui") {
+	if !strings.Contains(s.Criteria[0].Text, "Goes on here") {
 		t.Error("lost the second line:", s.Criteria[0].Text)
 	}
 }
 
 func TestBadSpecs(t *testing.T) {
 	for want, change := range map[string][2]string{
-		"Para o usuário":   {"Para o usuário:", "Para quem usa:"},
-		"US-09":            {"(US-01, funcional)", "(US-09, funcional)"},
-		"não conheço":      {"não funcional: segurança", "não funcional: fé"},
-		"não diz se é":     {"(US-01, funcional)", "(US-01)"},
-		"precisa ter a":    {" (US-01, funcional):", ":"},
-		"duas vezes":       {"**AC-02**", "AC-01"},
-		"nenhuma história": {"- US-01: Como", "- Como"},
-		"está vazio":       {" Sem falha grave.", ""},
+		"For the user":         {"For the user:", "For whoever uses it:"},
+		"US-09":                {"(US-01, functional)", "(US-09, functional)"},
+		"unknown":              {"non-functional: security", "non-functional: faith"},
+		"does not say whether": {"(US-01, functional)", "(US-01)"},
+		"must have the form":   {" (US-01, functional):", ":"},
+		"appears twice":        {"**AC-02**", "AC-01"},
+		"no story":             {"- US-01: As", "- As"},
+		"is empty":             {" No serious flaw.", ""},
 	} {
 		text := strings.Replace(good, change[0], change[1], 1)
 		if p := strings.Join(Parse(text).Problems(9), "\n"); !strings.Contains(p, want) {
 			t.Errorf("want %q, got %q", want, p)
 		}
 	}
-	if p := Parse(good).Problems(1); len(p) != 1 || !strings.Contains(p[0], "Divida") {
+	if p := Parse(good).Problems(1); len(p) != 1 || !strings.Contains(p[0], "Split") {
 		t.Error(p)
 	}
 	if len(Parse("").Problems(9)) == 0 {

@@ -18,14 +18,14 @@ func TestParse(t *testing.T) {
 	for text, want := range map[string]string{
 		`{"ok":true,"gaps":[{"id":"1","kind":"a"}]}`:     "",
 		"Sure:\n```json\n{\"ok\":true,\"gaps\":[]}\n```": "",
-		``:                                "vazia",
+		``:                                "empty",
 		`all good`:                        "JSON",
-		`{"ok":true}`:                     "falta gaps",
-		`{"ok":true,"gaps":null}`:         "falta gaps",
-		`{"ok":"yes","gaps":[]}`:          "tipo errado",
-		`{"ok":true,"gaps":[{"id":"1"}]}`: "falta gaps[0].kind",
-		`{"ok":true,"gaps":[{"id":"1","kind":"c"}]}`: "não aceita",
-		`{"ok":true,"gaps":{}}`:                      "lista",
+		`{"ok":true}`:                     "missing gaps",
+		`{"ok":true,"gaps":null}`:         "missing gaps",
+		`{"ok":"yes","gaps":[]}`:          "wrong type",
+		`{"ok":true,"gaps":[{"id":"1"}]}`: "missing gaps[0].kind",
+		`{"ok":true,"gaps":[{"id":"1","kind":"c"}]}`: "does not accept",
+		`{"ok":true,"gaps":{}}`:                      "list",
 	} {
 		_, err := Parse[reply](text)
 		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {

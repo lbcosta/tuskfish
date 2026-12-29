@@ -90,12 +90,12 @@ func TestClaudeAnswer(t *testing.T) {
 
 func TestClaudeRefusals(t *testing.T) {
 	for want, change := range map[string][2]string{
-		"ação negada":     {`"num_turns":2`, `"permission_denials":[{"tool_name":"Bash","tool_input":{"command":"x"}}]`},
-		"MCPs carregados": {`"mcp_servers":[]`, `"mcp_servers":[{"name":"x"}]`},
-		"usou: m-2":       {`m-1[1m]`, `m-2`},
-		"falta ok":        {`{"ok":true}`, `{}`},
-		"com erro":        {`"subtype":"success"`, `"subtype":"error_max_turns","is_error":true`},
-		"sem resultado":   {`"type":"result"`, `"type":"other"`},
+		"action denied":    {`"num_turns":2`, `"permission_denials":[{"tool_name":"Bash","tool_input":{"command":"x"}}]`},
+		"MCPs loaded":      {`"mcp_servers":[]`, `"mcp_servers":[{"name":"x"}]`},
+		"used: m-2":        {`m-1[1m]`, `m-2`},
+		"missing ok":       {`{"ok":true}`, `{}`},
+		"with an error":    {`"subtype":"success"`, `"subtype":"error_max_turns","is_error":true`},
+		"without a result": {`"type":"result"`, `"type":"other"`},
 	} {
 		f := &fake{outputs: []string{strings.Replace(goodClaude, change[0], change[1], 1)}}
 		r, seen := runner(t, f)
@@ -171,10 +171,10 @@ func TestGeminiAnswer(t *testing.T) {
 
 func TestGeminiRefusals(t *testing.T) {
 	for want, change := range map[string][2]string{
-		"ação negada":          {`"num_turns":3`, `"denied_actions":[{"action":"read_file(/x)"}]`},
-		"resposta vazia":       {`Here: {\"ok\":true}`, ``},
-		"terminou com FAILURE": {`SUCCESS`, `FAILURE`},
-		"sem resultado":        {`"event":"result"`, `"event":"step"`},
+		"action denied":      {`"num_turns":3`, `"denied_actions":[{"action":"read_file(/x)"}]`},
+		"empty answer":       {`Here: {\"ok\":true}`, ``},
+		"ended with FAILURE": {`SUCCESS`, `FAILURE`},
+		"without a result":   {`"event":"result"`, `"event":"step"`},
 	} {
 		f := &fake{outputs: []string{strings.Replace(goodGemini, change[0], change[1], 1)}}
 		r, _ := runner(t, f)

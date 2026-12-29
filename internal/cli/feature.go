@@ -64,7 +64,7 @@ func (c *CLI) chat(ctx context.Context, args []string) error {
 	fs.SetOutput(io.Discard)
 	meter := fs.String("meter", "", "")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 1 {
-		return errors.New("use: tuskfish chat, tuskfish chat 001 ou tuskfish chat constitution")
+		return errors.New("use: tuskfish chat, tuskfish chat 001 or tuskfish chat constitution")
 	}
 	repo, store, err := c.project(ctx)
 	if err != nil {
@@ -84,7 +84,7 @@ func (c *CLI) chat(ctx context.Context, args []string) error {
 	if err := i.Spec(ctx, f); err != nil {
 		return err
 	}
-	c.say("\nQuando a spec estiver pronta: tuskfish check %s\nPara voltar à conversa: tuskfish chat %s\n", f.ID, f.ID)
+	c.say("\nWhen the spec is ready: tuskfish check %s\nTo go back to the interview: tuskfish chat %s\n", f.ID, f.ID)
 	return nil
 }
 
@@ -95,14 +95,14 @@ func (c *CLI) pick(ctx context.Context, store feature.Store, id, meter string) (
 		if err != nil || meter == "" || f.Meter == meter {
 			return f, err
 		}
-		return nil, errors.New("o número do medidor só pode ser dado no começo da feature")
+		return nil, errors.New("the meter number can only be given when the feature starts")
 	}
 	release, err := store.Lock()
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	slug, err := c.Ask.Text("Nome curto da feature, em inglês, com hífens. Exemplo: edit-expense")
+	slug, err := c.Ask.Text("Short name of the feature, in English, with hyphens. Example: edit-expense")
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func (c *CLI) interview(ctx context.Context, dir, meter string) (flow.Interview,
 // collecting refuses to work on a measured feature while nobody records its cost.
 func (c *CLI) collecting(ctx context.Context, meter string) error {
 	if meter != "" && !c.Docker.Running(ctx, sandbox.Collector) {
-		return errors.New("esta feature é medida, e o medidor não está recebendo a telemetria. Rode: meter collect -container")
+		return errors.New("this feature is measured, and the meter is not receiving the telemetry. Run: meter collect -container")
 	}
 	return nil
 }
@@ -149,7 +149,7 @@ func (c *CLI) constitution(ctx context.Context, repo gitx.Repo) error {
 	}
 	defer remove()
 	if len(changed) == 0 {
-		c.say("Nada mudou na constituição.\n")
+		c.say("Nothing changed in the constitution.\n")
 		return nil
 	}
 	texts := map[string]string{}
@@ -159,9 +159,9 @@ func (c *CLI) constitution(ctx context.Context, repo gitx.Repo) error {
 		}
 		c.say("\n----- %s -----\n%s\n", f, texts[f])
 	}
-	yes, err := c.Ask.Yes("Aprova o texto acima?")
+	yes, err := c.Ask.Yes("Do you approve the text above?")
 	if err != nil || !yes {
-		return errors.Join(err, errors.New("nada foi gravado"))
+		return errors.Join(err, errors.New("nothing was saved"))
 	}
 	return c.keep(repo.Dir, texts)
 }
@@ -173,7 +173,7 @@ func (c *CLI) keep(dir string, texts map[string]string) error {
 			return err
 		}
 	}
-	c.say("Gravado: %s. Envie para a main em um PR só para isso.\n", strings.Join(names, ", "))
+	c.say("Saved: %s. Send it to main in a PR of its own.\n", strings.Join(names, ", "))
 	return nil
 }
 
@@ -197,7 +197,7 @@ func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error
 		return err
 	}
 	if p := cfg.Pending(); len(p) > 0 {
-		return fmt.Errorf("falta escolher no %s o modelo de: %s", config.File, strings.Join(p, ", "))
+		return fmt.Errorf("choose in %s the model of: %s", config.File, strings.Join(p, ", "))
 	}
 	if err := c.collecting(ctx, f.Meter); err != nil {
 		return err
@@ -215,7 +215,7 @@ func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error
 
 func one(args []string, command string) (string, error) {
 	if len(args) != 1 {
-		return "", fmt.Errorf("diga o número da feature: tuskfish %s 001", command)
+		return "", fmt.Errorf("give the number of the feature: tuskfish %s 001", command)
 	}
 	return args[0], nil
 }
@@ -276,6 +276,6 @@ func (c *CLI) background(id, log string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	c.say("Aprovado. O trabalho segue sozinho, mesmo com o terminal fechado.\nPara acompanhar: tail -f %s\n", log)
+	c.say("Approved. The work goes on by itself, even with the terminal closed.\nTo follow it: tail -f %s\n", log)
 	return cmd.Process.Release()
 }

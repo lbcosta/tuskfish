@@ -66,7 +66,7 @@ func readClaude(stream io.Reader, s Session, out *Outcome) error {
 		switch e.Type {
 		case "system":
 			if e.Subtype == "init" && len(e.MCPServers) > 0 {
-				problems = append(problems, fmt.Sprintf("%d MCPs carregados sem permissão", len(e.MCPServers)))
+				problems = append(problems, fmt.Sprintf("%d MCPs loaded without permission", len(e.MCPServers)))
 			}
 		case "rate_limit_event":
 			w := e.Limit.Windows
@@ -80,7 +80,7 @@ func readClaude(stream io.Reader, s Session, out *Outcome) error {
 		}
 	}
 	if !finished {
-		problems = append(problems, "a sessão terminou sem resultado")
+		problems = append(problems, "the session ended without a result")
 	}
 	out.Problem = strings.Join(problems, "; ")
 	return nil
@@ -93,13 +93,13 @@ func (e claudeEvent) result(s Session, out *Outcome) []string {
 		out.text = e.Result
 	}
 	if e.IsError || e.Subtype != "success" {
-		p = append(p, "terminou com erro: "+e.Subtype+" "+short(e.Result))
+		p = append(p, "ended with an error: "+e.Subtype+" "+short(e.Result))
 	}
 	for _, d := range e.Denials {
 		out.Denied = append(out.Denied, d.Tool+" "+short(string(d.Input)))
 	}
 	if len(out.Denied) > 0 {
-		p = append(p, "ação negada: "+strings.Join(out.Denied, ", "))
+		p = append(p, "action denied: "+strings.Join(out.Denied, ", "))
 	}
 	if !e.IsError {
 		p = append(p, e.otherModel(s.Model.Model)...)
@@ -116,7 +116,7 @@ func (e claudeEvent) otherModel(asked string) []string {
 		}
 		used = append(used, m)
 	}
-	return []string{fmt.Sprintf("pedi o modelo %s, e a sessão usou: %s", asked, strings.Join(used, ", "))}
+	return []string{fmt.Sprintf("asked for the model %s, and the session used: %s", asked, strings.Join(used, ", "))}
 }
 
 // events yields each line that is a JSON object of the expected shape.

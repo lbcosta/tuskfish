@@ -9,12 +9,12 @@ import (
 )
 
 func theSpec() spec.Spec {
-	return spec.Parse("- US-01: x\n- AC-01 (US-01, funcional): a\n- AC-02 (US-01, funcional): b\n- AC-03 (US-01, funcional): c\n- AC-04 (US-01, funcional): d\n- AC-05 (US-01, não funcional: segurança): e\n")
+	return spec.Parse("- US-01: x\n- AC-01 (US-01, functional): a\n- AC-02 (US-01, functional): b\n- AC-03 (US-01, functional): c\n- AC-04 (US-01, functional): d\n- AC-05 (US-01, non-functional: security): e\n")
 }
 
 func thePlan() Plan {
 	return Plan{
-		Approach: "Do it.", SummaryPT: "Faz.",
+		Approach: "Do it.", Summary: "Does it.",
 		Seams: []Seam{{"SEAM-01", "func A()", []string{"a.go"}}, {"SEAM-02", "GET /b", []string{"b.go"}}},
 		Criteria: []Row{
 			{"AC-01", "SEAM-01", nil}, {"AC-02", "SEAM-01", nil},
@@ -35,7 +35,7 @@ func TestProblems(t *testing.T) {
 		"repeated":             func(p *Plan) { p.Seams[1].ID = "SEAM-01" },
 		"depends on itself":    func(p *Plan) { p.Criteria[0].DependsOn = []string{"AC-03"} },
 		"plain file name":      func(p *Plan) { p.Contracts = []File{{"../../x", "y"}} },
-		"summary_pt is empty":  func(p *Plan) { p.SummaryPT = " " },
+		"summary is empty":     func(p *Plan) { p.Summary = " " },
 		`the chore "x" points`: func(p *Plan) { p.Upkeep = []Upkeep{{"chore", "x", ""}} },
 	} {
 		p := thePlan()

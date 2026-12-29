@@ -35,13 +35,13 @@ func (s *Store) app() (AppConfig, error) {
 	var c AppConfig
 	b, err := os.ReadFile(s.path("config.json"))
 	if err != nil {
-		return c, fmt.Errorf("falta a configuração do app em %s: %w", s.path("config.json"), err)
+		return c, fmt.Errorf("the app's settings are missing in %s: %w", s.path("config.json"), err)
 	}
 	if err := json.Unmarshal(b, &c); err != nil {
 		return c, fmt.Errorf("config.json: %w", err)
 	}
 	if c.Dockerfile == "" || c.Port == 0 || c.HomeText == "" || c.DataPath == "" || c.SampleData == "" {
-		return c, errors.New("config.json precisa de dockerfile, port, home_text, data_path e sample_data")
+		return c, errors.New("config.json needs dockerfile, port, home_text, data_path and sample_data")
 	}
 	return c, nil
 }
@@ -72,7 +72,7 @@ func (s *Store) Save(ctx context.Context, repo, commit, name string) error {
 	}
 	dir := s.path("packages", name)
 	if _, err := os.Stat(dir); err == nil {
-		return fmt.Errorf("o pacote %s já existe", name)
+		return fmt.Errorf("the package %s already exists", name)
 	}
 	full, err := run(ctx, nil, "git", "-C", repo, "rev-parse", "--verify", commit+"^{commit}")
 	if err != nil {
@@ -124,7 +124,7 @@ func saveImage(ctx context.Context, app AppConfig, repo, commit, name, dir strin
 	}
 	defer code.Close() //nolint:errcheck // read only
 	if _, err := run(ctx, code, "docker", "build", "-q", "-t", image(name), "-f", app.Dockerfile, "-"); err != nil {
-		return fmt.Errorf("o app do commit %.8s em %s não vira imagem: %w", commit, repo, err)
+		return fmt.Errorf("the app of commit %.8s in %s does not build an image: %w", commit, repo, err)
 	}
 	_, err = run(ctx, nil, "docker", "save", "-o", filepath.Join(dir, "image.tar"), image(name))
 	return err
@@ -134,7 +134,7 @@ func (s *Store) checkPackage(name string) error {
 	dir := s.path("packages", name)
 	b, err := os.ReadFile(filepath.Join(dir, "package.json"))
 	if err != nil {
-		return fmt.Errorf("o pacote %s não existe ou ficou incompleto: %w", name, err)
+		return fmt.Errorf("the package %s does not exist or is incomplete: %w", name, err)
 	}
 	var m manifest
 	if err := json.Unmarshal(b, &m); err != nil {
@@ -146,7 +146,7 @@ func (s *Store) checkPackage(name string) error {
 			return err
 		}
 		if got != want {
-			return fmt.Errorf("o arquivo %s do pacote %s mudou depois de guardado", file, name)
+			return fmt.Errorf("the file %s of package %s changed after it was stored", file, name)
 		}
 	}
 	return nil
@@ -238,7 +238,7 @@ func waitHome(ctx context.Context, i *Instance, text string) error {
 		time.Sleep(250 * time.Millisecond)
 	}
 	logs, _ := run(ctx, nil, "docker", "logs", "--tail", "20", i.container)
-	return fmt.Errorf("a tela inicial não mostrou %q. Últimas linhas do app:\n%s", text, logs)
+	return fmt.Errorf("the first screen did not show %q. Last lines of the app:\n%s", text, logs)
 }
 
 func fetch(ctx context.Context, c *http.Client, url string) (string, error) {

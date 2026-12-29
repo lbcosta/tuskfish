@@ -26,14 +26,14 @@ func (f *Flow) Run(ctx context.Context) error {
 		return err
 	}
 	if hash != f.Feature.ApprovedSpec {
-		return f.stop("check", "A spec não está aprovada, ou mudou depois da aprovação.")
+		return f.stop("check", "The spec is not approved, or it changed after the approval.")
 	}
 	for _, step := range []func(context.Context) error{f.clean, f.planStep, f.waitPlan} {
 		if err := step(ctx); err != nil {
 			return err
 		}
 	}
-	f.say("Plano e %d tasks prontos.", len(f.Feature.Tasks))
+	f.say("The plan and %d tasks are ready.", len(f.Feature.Tasks))
 	return nil
 }
 
@@ -73,7 +73,7 @@ func (f *Flow) askPlan(ctx context.Context) (plan.Plan, error) {
 			return p, err
 		}
 	}
-	return plan.Plan{}, f.stop("run", "O plano não passou na conferência em %d rodadas:\n- %s", f.Config.Goldfish.MaxRounds, strings.Join(problems, "\n- "))
+	return plan.Plan{}, f.stop("run", "The plan did not pass the check in %d rounds:\n- %s", f.Config.Goldfish.MaxRounds, strings.Join(problems, "\n- "))
 }
 
 func (f *Flow) planRequest(dir string) (string, error) {
@@ -103,7 +103,7 @@ func refused(problems []string) string {
 }
 
 func (f *Flow) planRound(ctx context.Context, s spec.Spec, dir, request string) (plan.Plan, []string, error) {
-	f.say("O agente do plano está trabalhando...")
+	f.say("The Planner is working...")
 	session := f.session("planner", "plan", dir, request)
 	session.ReadOnly, session.Tools = []string{"."}, []string{"Read", "Glob", "Grep", "WebSearch"}
 	p, _, err := agent.Ask[plan.Plan](ctx, f.Agents, session)
@@ -177,12 +177,12 @@ func (f *Flow) waitPlan(context.Context) error {
 	if hash == f.Feature.ApprovedPlan {
 		return nil
 	}
-	return f.stop("approve", "O plano precisa da sua aprovação, porque:\n- %s", strings.Join(reasons, "\n- "))
+	return f.stop("approve", "The plan needs your approval, because:\n- %s", strings.Join(reasons, "\n- "))
 }
 
 func (f *Flow) approvePlan() error {
 	if f.Feature.Plan == nil || f.Feature.PlanSpec != f.Feature.ApprovedSpec {
-		return f.stop("run", "A spec já está aprovada, e o plano ainda não existe.")
+		return f.stop("run", "The spec is already approved, and the plan does not exist yet.")
 	}
 	reasons := f.Feature.Plan.NeedsApproval(f.Config.MCP.Allowed)
 	hash, err := f.planHash()
@@ -190,11 +190,11 @@ func (f *Flow) approvePlan() error {
 		return err
 	}
 	if len(reasons) == 0 || hash == f.Feature.ApprovedPlan {
-		return f.stop("run", "Nada espera a sua aprovação.")
+		return f.stop("run", "Nothing waits for your approval.")
 	}
-	f.say("Plano da feature %s\n\n%s\n\nPrecisa de você porque:\n%s", f.Feature.ID, f.Feature.Plan.SummaryPT, bullets(reasons))
-	f.say("O resumo pode deixar algo de fora. O plano completo, em inglês:\n%s\n", f.path(f.Feature.Folder()+"/plan.md"))
-	yes, err := f.Ask.Yes("Aprova o plano?")
+	f.say("Plan of feature %s\n\n%s\n\nIt needs you because:\n%s", f.Feature.ID, f.Feature.Plan.Summary, bullets(reasons))
+	f.say("The summary may leave something out. The full plan:\n%s\n", f.path(f.Feature.Folder()+"/plan.md"))
+	yes, err := f.Ask.Yes("Do you approve the plan?")
 	if err != nil {
 		return err
 	}
@@ -210,7 +210,7 @@ func (f *Flow) approvePlan() error {
 
 // refusePlan sends the maintainer's reason to the next plan.
 func (f *Flow) refusePlan(hash string) error {
-	why, err := f.Ask.Paragraph("O que precisa mudar no plano?")
+	why, err := f.Ask.Paragraph("What needs to change in the plan?")
 	if err != nil {
 		return err
 	}
@@ -221,5 +221,5 @@ func (f *Flow) refusePlan(hash string) error {
 	if err := f.Feature.Save(); err != nil {
 		return err
 	}
-	return f.stop("run", "Plano recusado. O próximo plano vai seguir o que você escreveu.")
+	return f.stop("run", "Plan refused. The next plan will follow what you wrote.")
 }

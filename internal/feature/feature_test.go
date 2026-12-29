@@ -36,7 +36,7 @@ func project(t *testing.T) Store {
 
 func TestCreateAndOpen(t *testing.T) {
 	s := project(t)
-	for _, bad := range []string{"", "Com Espaço", "../x", "a-b-c-d-e-f-g"} {
+	for _, bad := range []string{"", "With Space", "../x", "a-b-c-d-e-f-g"} {
 		if _, err := s.Create(t.Context(), bad); err == nil {
 			t.Error("accepted the name", bad)
 		}

@@ -27,6 +27,8 @@ func prepareClaude(r *Runner, s Session, id, schema, _ string, b *sandbox.Box) e
 		// Only the project's settings, no MCP server and no skill.
 		"--setting-sources", "project", "--strict-mcp-config", "--disable-slash-commands",
 		"--json-schema", schema,
+		// Without it the reasoning comes empty. It is billed the same.
+		"--thinking-display", "summarized",
 	}
 	if s.Agent != "" {
 		b.Command = append(b.Command, "--agent", s.Agent)

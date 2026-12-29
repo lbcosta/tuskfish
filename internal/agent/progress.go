@@ -16,13 +16,17 @@ import (
 
 // quiet is how long an agent may say nothing before the watcher says that it
 // is still there.
-const quiet = time.Minute
+const quiet = 30 * time.Second
+
+// longest is where a line is cut, in letters.
+const longest = 200
 
 // watcher tells, one line for each action, what the agent is doing. It reads
 // the session's output as it comes and never fails: it only informs.
 type watcher struct {
 	out   io.Writer
 	acts  func(line []byte) []string
+	said  string // the last thing told
 	start time.Time
 	done  chan struct{}
 	gone  sync.WaitGroup
@@ -49,7 +53,10 @@ func (w *watcher) Write(p []byte) (int, error) {
 		}
 		w.rest = rest
 		for _, act := range w.acts(line) {
-			w.say(act)
+			if act != w.said {
+				w.said = act
+				w.say(act)
+			}
 		}
 	}
 }
@@ -70,7 +77,7 @@ func (w *watcher) beat(every time.Duration) {
 		case <-tick.C:
 			w.mu.Lock()
 			if time.Since(w.last) >= every {
-				w.say("still working")
+				w.say("still working. The last thing seen: " + cmp.Or(w.said, "the session started"))
 			}
 			w.mu.Unlock()
 		}
@@ -87,9 +94,11 @@ type claudeAct struct {
 	Type    string `json:"type"`
 	Message struct {
 		Content []struct {
-			Type  string `json:"type"`
-			Name  string `json:"name"`
-			Input struct {
+			Type string `json:"type"`
+			Name string `json:"name"`
+			// A summary of the reasoning, made by the API: see --thinking-display.
+			Thinking string `json:"thinking"`
+			Input    struct {
 				File    string `json:"file_path"`
 				Pattern string `json:"pattern"`
 				Query   string `json:"query"`
@@ -113,6 +122,11 @@ func claudeActs(line []byte) []string {
 	}
 	var acts []string
 	for _, c := range e.Message.Content {
+		for thought := range strings.Lines(c.Thinking) {
+			if strings.TrimSpace(thought) != "" {
+				acts = append(acts, plain("thinks: "+thought))
+			}
+		}
 		if c.Type != "tool_use" {
 			continue
 		}
@@ -137,8 +151,8 @@ func plain(s string) string {
 		return r
 	}, s)
 	r := []rune(strings.Join(strings.Fields(s), " "))
-	if len(r) > 100 {
-		return string(r[:100]) + "…"
+	if len(r) > longest {
+		return string(r[:longest]) + "…"
 	}
 	return string(r)
 }

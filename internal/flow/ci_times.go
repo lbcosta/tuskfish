@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/lbcosta/tuskfish/internal/checks"
@@ -15,7 +14,6 @@ import (
 // times adds up how long each part of the CI takes, in the order in which the
 // parts first happen.
 type times struct {
-	mu    sync.Mutex
 	now   func() time.Time
 	names []string
 	spent map[string]time.Duration
@@ -32,8 +30,6 @@ func newTimes(now func() time.Time) *times {
 func (t *times) start(name string) func() {
 	begin := t.now()
 	return func() {
-		t.mu.Lock()
-		defer t.mu.Unlock()
 		if !slices.Contains(t.names, name) {
 			t.names = append(t.names, name)
 		}

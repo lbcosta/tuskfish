@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/lbcosta/tuskfish/internal/checks"
@@ -159,5 +160,8 @@ func (c *CLI) ci(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	return flow.CI{Repo: repo, Out: c.Out, Checks: checks.Checker{Containers: c.Docker, Modules: checks.ModulesDir(dirs.Cache, "ci")}}.Run(ctx)
+	// Only on GitHub: on the maintainer's computer the images are built.
+	docker := c.Docker
+	docker.Published = os.Getenv("GITHUB_ACTIONS") == "true"
+	return flow.CI{Repo: repo, Out: c.Out, Checks: checks.Checker{Containers: docker, Modules: checks.ModulesDir(dirs.Cache, "ci")}}.Run(ctx)
 }

@@ -91,7 +91,12 @@ func Workspace(dir string, readOnly []string) []Mount {
 }
 
 // Docker talks to the docker command. Log receives the progress of long steps.
-type Docker struct{ Log io.Writer }
+type Docker struct {
+	Log io.Writer
+	// Published takes the images published by tuskfish instead of building
+	// them, when there is one for the current files.
+	Published bool
+}
 
 // Run starts the container and waits for it. A command that ends with an error
 // code returns *exec.ExitError.

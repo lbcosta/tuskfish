@@ -24,7 +24,9 @@ func oldProject(t *testing.T) (gitx.Repo, *CLI, *bytes.Buffer) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	repo, out := gitx.Repo{Dir: dir}, &bytes.Buffer{}
-	c := &CLI{Out: out}
+	nothing := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(nothing.Close)
+	c := &CLI{Out: out, Releases: nothing.URL}
 	git := func(args ...string) {
 		_, err := repo.Git(t.Context(), args...)
 		must(t, err)

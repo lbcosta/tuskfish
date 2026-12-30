@@ -1,0 +1,4 @@
+# The images published by the release workflow: the local tag, then the digest
+# in ghcr.io. A line whose files changed since is ignored, and the image built.
+tuskfish-checks:a4a59c6bb594 sha256:67b9a50309ded234586600b3e65c3091f5ed25a85bd7f5df82044bb2ce6ebc08
+tuskfish-semgrep:b834712c8157 sha256:e9926e53772b252e078c5ccaeecb0de272d34e3e6b0aa5d189f4aaaf12b98cf4

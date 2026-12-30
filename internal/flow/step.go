@@ -110,12 +110,37 @@ func (f *Flow) pauseStart(ctx context.Context) error {
 
 // pausePlan leaves a plan that needs approval to the stop that asks for it.
 func (f *Flow) pausePlan(ctx context.Context) error {
-	if f.waitPlan(ctx) != nil {
+	if !f.Step || f.waitPlan(ctx) != nil {
 		return nil
 	}
-	folder := f.Feature.Folder()
-	done := fmt.Sprintf("The plan is ready, with %d task(s), and nothing in it needs your approval.\n%s", len(f.Feature.Tasks), f.Feature.Plan.Summary)
-	return f.pause(ctx, done, f.next(""), folder+"/plan.md", folder+"/tasks.md")
+	f.tellReady()
+	f.showPlan()
+	return f.wait(ctx, "")
+}
+
+// showPlan is the screen of the step by step mode for a plan: the result, what
+// the plan does, its tasks, where to read it and what comes next.
+func (f *Flow) showPlan() {
+	style, folder := f.style(), f.Feature.Folder()
+	f.say("\n%s", style.Green(fmt.Sprintf("✓ The plan is ready: %s. Nothing needs your approval.", count(len(f.Feature.Tasks), "task", "tasks"))))
+	f.say("\n%s", style.Bold("What the plan does"))
+	for line := range strings.SplitSeq(f.Feature.Plan.Summary, "\n") {
+		if line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "- ")); line != "" {
+			f.say("%s", screen.Wrap("  - "+line, "    ", style.Width))
+		}
+	}
+	f.say("\n%s", style.Bold("Tasks"))
+	for _, t := range f.Feature.Tasks {
+		line := "  " + t.ID + "  " + f.taskSubject(t)
+		if len(t.Covers) > 0 {
+			line += "   " + strings.Join(t.Covers, ", ")
+		}
+		f.say("%s", screen.Wrap(line, "        ", style.Width))
+	}
+	f.say("\n%s", style.Bold("Read it"))
+	f.say("%s", screen.Beside("  Plan:   ", f.path(folder+"/plan.md"), style.Width))
+	f.say("%s", screen.Beside("  Tasks:  ", f.path(folder+"/tasks.md"), style.Width))
+	f.say("\n%s", screen.Wrap(style.Bold("Next")+"   "+f.next(""), "       ", style.Width))
 }
 
 // pauseRefused shows why the scripts refused the work of an agent.

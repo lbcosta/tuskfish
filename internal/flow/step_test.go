@@ -19,6 +19,9 @@ func (b *bench) pauses() []string {
 		if title, ok := strings.CutPrefix(line, "=== "); ok && !strings.HasPrefix(title, "RUN") {
 			out = append(out, strings.TrimSpace(title))
 		}
+		if title, ok := strings.CutPrefix(line, "✓ "); ok && strings.HasPrefix(title, "The plan") {
+			out = append(out, strings.TrimSpace(title))
+		}
 		if task, ok := strings.CutPrefix(line, "  ✓ "); ok && b.Step { // the pause of a task
 			out = append(out, strings.TrimSpace(task))
 		}
@@ -40,7 +43,7 @@ func TestOneStepAtATime(t *testing.T) {
 	b.answers(slices.Repeat([]string{"yes"}, 12)...)
 	must(t, b.Run(t.Context()))
 	b.wantPauses(
-		"Feature 001, one step at a time.", "The plan is ready, with 1 task(s)", "The acceptance tests are ready",
+		"Feature 001, one step at a time.", "The plan is ready: 1 task. Nothing needs your approval.", "The acceptance tests are ready",
 		"The Plan Reviewer found nothing that blocks", "Ready in 0s, tests passing", "Verify, tests: passed", "Verify, static: passed",
 		"Verify, dependencies: passed", "Verify, security: passed", "Verify, convergence: passed", "Verify, standards: passed",
 		"Verify, measurement did not run",
@@ -152,5 +155,21 @@ func TestInterruptAPause(t *testing.T) {
 	cancel()
 	if err := b.pause(ctx, "Done.", "more."); !errors.Is(err, context.Canceled) {
 		t.Error(err)
+	}
+}
+
+func TestThePlanPauseIsInBlocksAndNamesTheTasks(t *testing.T) {
+	b := approved(t)
+	b.Step = true
+	b.cast["planner"] = func(string, string) any {
+		p := goodPlan()
+		p.Summary = "One function.\n- No data changes."
+		return p
+	}
+	b.answers("yes", "no")
+	b.wantStop(b.Run(t.Context()), "You stopped here", "run -step")
+	want := "✓ The plan is ready: 1 task. Nothing needs your approval.\n\nWhat the plan does\n  - One function.\n  - No data changes.\n\nTasks\n  T-01  1 and 2 give 3.   AC-01, AC-02\n\nRead it\n  Plan:"
+	if !strings.Contains(b.out.String(), want) || !strings.Contains(b.out.String(), "\n\nNext   the Tester") {
+		t.Error(b.out)
 	}
 }

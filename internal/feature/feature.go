@@ -45,6 +45,7 @@ type Review struct {
 	Recommended []string `json:"recommended,omitempty"`
 	Optional    []string `json:"observations,omitempty"` // the name in features that already exist
 	Skipped     bool     `json:"skipped,omitempty"`
+	LeftAside   int      `json:"left_aside,omitempty"` // notes that the maintainer did not mark
 	// What the reviewer says the document means.
 	Changes     string `json:"changes,omitempty"`
 	StaysOut    string `json:"stays_out,omitempty"`

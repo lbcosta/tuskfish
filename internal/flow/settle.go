@@ -29,7 +29,7 @@ type settlement struct {
 	New    string `json:"new" doc:"The words that take their place."`
 	Source string `json:"source" doc:"The file that already answers it: constitution.md, AGENTS.md, GLOSSARY.md, the spec or a code file."`
 	Quote  string `json:"quote" doc:"The words of that file that answer it, copied exactly."`
-	Why    string `json:"why" doc:"In Brazilian Portuguese, one short sentence for the maintainer."`
+	Why    string `json:"why" doc:"In English, one short sentence for the maintainer."`
 }
 
 type ownerQuestion struct {

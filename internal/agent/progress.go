@@ -19,6 +19,9 @@ import (
 // is still there.
 const quiet = 30 * time.Second
 
+// While it is quiet, the time of that notice goes on in a terminal.
+const tick = time.Second
+
 // The last thought of the agent stays in the last lines of a terminal, up to
 // this many.
 const thoughtLines = 4
@@ -42,6 +45,7 @@ type watcher struct {
 	thought string // the last thought
 	below   int    // lines of the terminal that the next writing replaces
 	mind    int    // tokens of the reasoning in progress, when the agent counts them
+	waiting bool   // the notice of a silence is at the bottom of the terminal
 	start   time.Time
 	done    chan struct{}
 	gone    sync.WaitGroup
@@ -89,7 +93,7 @@ func (w *watcher) tell(a act) {
 	if a.text == w.said && !a.command {
 		return
 	}
-	w.said, w.mind, w.last = a.text, 0, time.Now()
+	w.said, w.mind, w.last, w.waiting = a.text, 0, time.Now(), false
 	s := w.style()
 	text := a.text
 	if !a.whole {
@@ -108,7 +112,7 @@ func (w *watcher) think(thought string) {
 	if thought == w.thought {
 		return
 	}
-	w.thought, w.mind, w.last = thought, 0, time.Now()
+	w.thought, w.mind, w.last, w.waiting = thought, 0, time.Now(), false
 	s := w.style()
 	if !s.Terminal {
 		_, _ = fmt.Fprintf(w.out, "%s%s\n", bubbleStart, thought)
@@ -192,16 +196,19 @@ func cut(text string, room int) string {
 
 // beat shows that a long silence is thinking, not a hang.
 func (w *watcher) beat(every time.Duration) {
-	tick := time.NewTicker(every / 4)
-	defer tick.Stop()
+	ticks := time.NewTicker(tick)
+	defer ticks.Stop()
 	for {
 		select {
 		case <-w.done:
 			return
-		case <-tick.C:
+		case <-ticks.C:
 			w.mu.Lock()
-			if time.Since(w.last) >= every {
+			switch {
+			case time.Since(w.last) >= every:
 				w.still()
+			case w.waiting:
+				w.redrawStill(w.style())
 			}
 			w.mu.Unlock()
 		}
@@ -214,13 +221,20 @@ func (w *watcher) still() {
 	w.last = time.Now()
 	s := w.style()
 	text := w.margin() + w.alive()
-	w.erase()
 	if !s.Terminal {
 		_, _ = fmt.Fprintln(w.out, text)
 		return
 	}
-	screen.Note(w.out, text)
-	lines := fit(text, strings.Repeat(" ", len(w.margin())), s.Width)
+	w.erase()
+	screen.Note(w.out, text) // for the record, once each time
+	w.waiting = true
+	w.redrawStill(s)
+}
+
+// redrawStill writes the notice again, with the time of now.
+func (w *watcher) redrawStill(s screen.Style) {
+	w.erase()
+	lines := fit(w.margin()+w.alive(), strings.Repeat(" ", len(w.margin())), s.Width)
 	lines[0] = strings.Replace(lines[0], w.clock(), s.Dim(w.clock()), 1)
 	w.draw(lines)
 }

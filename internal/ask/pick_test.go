@@ -2,6 +2,7 @@ package ask
 
 import (
 	"errors"
+	"github.com/lbcosta/tuskfish/internal/screen"
 	"io"
 	"slices"
 	"strings"
@@ -156,7 +157,7 @@ func TestPickRestoresTheTerminal(t *testing.T) {
 
 func TestPickShowsWhatFitsAndSaysWhatDoesNot(t *testing.T) {
 	l := &list{question: "Notes.", items: slices.Repeat(twoNotes, 4), marked: make([]bool, 8), cursor: 7}
-	got := l.view(80, 10)
+	got := l.view(screen.Style{Width: 80}, 10)
 	if strings.Count(got, "\n") >= 10 || !strings.Contains(got, "> [ ] Shorter name") || !strings.Contains(got, "5 more, above or below") {
 		t.Errorf("%q", got)
 	}

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/lbcosta/tuskfish/internal/agent"
 	"github.com/lbcosta/tuskfish/internal/config"
@@ -165,6 +166,25 @@ func (d Draft) home() string { return filepath.Join(d.Dir, "interview") }
 
 // Exists tells if there is an interview to go back to.
 func (d Draft) Exists() bool { return resumable(d.home()) }
+
+// Keep copies the conversation to a folder of its own in dir, named after the
+// time of the approval.
+func (d Draft) Keep(dir string, at time.Time) error {
+	to := filepath.Join(dir, "constitution-conversations", at.Format("2006-01-02-150405"))
+	if err := os.MkdirAll(to, 0o700); err != nil {
+		return err
+	}
+	for _, name := range conversations(d.home()) {
+		b, err := os.ReadFile(name) //nolint:gosec // a conversation in the draft's own folder
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(to, filepath.Base(name)), b, 0o600); err != nil { //nolint:gosec // the name is a file that was just listed
+			return err
+		}
+	}
+	return nil
+}
 
 // Discard deletes the text and the conversation.
 func (d Draft) Discard() error { return os.RemoveAll(d.Dir) }

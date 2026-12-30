@@ -16,6 +16,8 @@ type Terminal struct {
 	Out  io.Writer
 	in   *bufio.Reader
 	file *os.File // the input, when it is a file
+	// Heard, when set, receives each answer as it was typed.
+	Heard func(answer string)
 }
 
 // New returns a Terminal.
@@ -32,7 +34,11 @@ func (t *Terminal) line() (string, error) {
 	if err != nil && s == "" {
 		return "", ErrClosed
 	}
-	return strings.TrimSpace(s), nil
+	s = strings.TrimSpace(s)
+	if t.Heard != nil {
+		t.Heard(s)
+	}
+	return s, nil
 }
 
 // Text asks until it gets a non-empty answer.

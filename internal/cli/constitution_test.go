@@ -86,3 +86,24 @@ func TestGoBackToTheInterview(t *testing.T) {
 	}
 	must(t, cli.goBack(d)) // nothing to ask: the input has ended
 }
+
+func TestTheConstitutionConversationIsKept(t *testing.T) {
+	d := interviewed(t)
+	c, _ := answering("yes\n")
+	must(t, c.settle(t.TempDir(), d, []string{"constitution.md"}))
+	kept, err := filepath.Glob(filepath.Join(filepath.Dir(d.Dir), "constitution-conversations", "*", "one.jsonl"))
+	must(t, err)
+	if len(kept) != 1 || d.Exists() {
+		t.Fatal("kept:", kept, "the draft is still there:", d.Exists())
+	}
+	if b, err := os.ReadFile(kept[0]); err != nil || string(b) != "{}" {
+		t.Error(string(b), err)
+	}
+
+	d = interviewed(t)
+	c, _ = answering("2\nyes\n")
+	must(t, c.goBack(d))
+	if _, err := os.Stat(filepath.Join(filepath.Dir(d.Dir), "constitution-conversations")); !os.IsNotExist(err) {
+		t.Error("what the maintainer asked to delete was copied:", err)
+	}
+}

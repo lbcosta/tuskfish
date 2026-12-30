@@ -197,3 +197,24 @@ func TestGeminiTellsEachReadingOnce(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestThoughtsAreKeptOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var out, kept bytes.Buffer
+		w := terminal(&out, 40)
+		w.out = screen.Record(&out, &kept, time.Now)
+		long := "The first idea is long enough to be cut on the screen, " + strings.Repeat("word ", 60) + "end."
+		_, _ = w.Write([]byte(thought(long) + toolUse("Read", "file_path", "a.go") + toolUse("Edit", "file_path", "a.go") + thought("Second.")))
+		time.Sleep(quiet + quiet/2)
+		synctest.Wait()
+		w.stop()
+		for _, once := range []string{long, "thinking: Second.", "s   reads a.go\n", "s   edits a.go\n", "still working"} {
+			if n := strings.Count(kept.String(), once); n != 1 {
+				t.Errorf("%q is %d times in the file:\n%s", once, n, kept.String())
+			}
+		}
+		if strings.ContainsRune(kept.String(), '\x1b') {
+			t.Error("terminal marks in the file")
+		}
+	})
+}

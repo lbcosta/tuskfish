@@ -177,7 +177,7 @@ func TestBuilderLearnsAndThenStops(t *testing.T) {
 		case 7:
 			return good(dir, request)
 		}
-		return built{Subject: "x", Report: "I tried."}
+		return built{ExistingDefects: none, StillOpen: none, Subject: "x", Report: "I tried."}
 	}
 	b.wantStop(b.Run(t.Context()), "got stuck on T-01", "run")
 	if n != 6 {
@@ -192,7 +192,9 @@ func TestBuilderLearnsAndThenStops(t *testing.T) {
 func TestDispute(t *testing.T) {
 	b := approved(t)
 	good, tester, asked := b.cast["builder"], b.cast["tester"], 0
-	b.cast["builder"] = func(string, string) any { return built{WrongTest: "TestF001AC01Sum wants 4"} }
+	b.cast["builder"] = func(string, string) any {
+		return built{ExistingDefects: none, StillOpen: none, WrongTest: "TestF001AC01Sum wants 4"}
+	}
 	b.cast["tester"] = func(dir, request string) any {
 		if asked++; asked == 2 && !strings.Contains(request, "wants 4") {
 			t.Error(request)
@@ -253,7 +255,7 @@ func TestTasksOfTwoSeams(t *testing.T) {
 			}
 		}
 		b.write(dir, "app.go", text)
-		return built{Subject: fmt.Sprintf("step %d", n)}
+		return built{ExistingDefects: none, StillOpen: none, Subject: fmt.Sprintf("step %d", n)}
 	}
 	must(t, b.Run(t.Context()))
 	if log := b.log(); !strings.HasSuffix(log, "feat: step 1 (T-01)\nfeat: step 2 (T-02)") {

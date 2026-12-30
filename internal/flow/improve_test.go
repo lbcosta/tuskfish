@@ -199,7 +199,7 @@ func TestResearchOnlyOnSitesTheMaintainerAllowed(t *testing.T) {
 			}
 			return plan.Plan{
 				Seams: []plan.Seam{}, Designs: []plan.Design{}, Notes: []plan.Answer{}, Criteria: []plan.Row{}, Upkeep: []plan.Upkeep{}, Packages: []plan.Package{}, MCPs: []string{},
-				TieBreaks: []plan.TieBreak{}, Contracts: []plan.File{}, ADRs: []plan.ADR{}, HardToUndo: []string{}, OldVersionReads: "no data change",
+				TieBreaks: []plan.TieBreak{}, Contracts: []plan.File{}, ADRs: []plan.ADR{}, HardToUndo: []string{}, OldVersionReads: "no data change", ExistingDefects: none, LeftOut: none,
 				Lookups: []plan.Lookup{{Question: "How does rounding work?", Sites: []plan.Site{{Host: "go.dev", Why: "the language"}, {Host: "blog.example", Why: "a blog"}}}},
 			}
 		case 2:

@@ -115,6 +115,9 @@ For the user: adding now works.
 - AC-02 (US-01, functional): text gives "número inválido".
 `
 
+// none is an empty list in an agent's answer, where every field must be there.
+var none = []string{}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
@@ -163,7 +166,7 @@ func newBench(t *testing.T) *bench {
 	b.hub(filepath.Join(top, "hub"))
 	b.cast["builder"] = func(dir, _ string) any {
 		b.write(dir, "app.go", goodCode)
-		return built{Subject: "feat: add numbers.", Report: "Done."}
+		return built{ExistingDefects: none, StillOpen: none, Subject: "feat: add numbers.", Report: "Done."}
 	}
 	return b
 }
@@ -249,6 +252,7 @@ func goodPlan() plan.Plan {
 		Criteria: []plan.Row{{Criterion: "AC-01", Seam: "SEAM-01", DependsOn: []string{}}, {Criterion: "AC-02", Seam: "SEAM-01", DependsOn: []string{}}},
 		Upkeep:   []plan.Upkeep{}, Packages: []plan.Package{}, MCPs: []string{}, TieBreaks: []plan.TieBreak{}, Contracts: []plan.File{}, ADRs: []plan.ADR{},
 		Designs: []plan.Design{}, Notes: []plan.Answer{}, HardToUndo: []string{}, Lookups: []plan.Lookup{},
+		ExistingDefects: none, LeftOut: none,
 	}
 }
 

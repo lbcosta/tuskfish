@@ -93,7 +93,7 @@ func TestReadyTaskJoinsTheNextPause(t *testing.T) {
 			code = strings.Replace(goodCode, "x, err", "if a == \"\" {\n\t\treturn 0, errors.New(\"vazio\")\n\t}\n\tx, err", 1)
 		}
 		b.write(dir, "app.go", code)
-		return built{Subject: "add numbers", Report: "Done."}
+		return built{ExistingDefects: none, StillOpen: none, Subject: "add numbers", Report: "Done."}
 	}
 	b.Step = true
 	out := b.runs(notice)

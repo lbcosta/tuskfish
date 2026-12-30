@@ -205,6 +205,7 @@ func (f *Flow) savePlan(ctx context.Context, p plan.Plan) error {
 	f.Feature.Plan, f.Feature.Tasks, f.Feature.PlanFiles = &p, tasks, names
 	f.Feature.PlanSpec, f.Feature.ApprovedPlan, f.Feature.PlanFeedback, f.Feature.Lookups = f.Feature.ApprovedSpec, "", "", nil
 	f.Feature.Red, f.Feature.Done, f.Feature.Disputes = "", nil, nil
+	f.declare("planner", "", p.ExistingDefects, p.LeftOut)
 	f.redoAnalysis()
 	return f.Feature.Save()
 }

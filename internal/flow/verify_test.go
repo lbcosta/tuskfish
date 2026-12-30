@@ -98,7 +98,7 @@ func TestToolFailureBecomesATask(t *testing.T) {
 			t.Error(request)
 		}
 		b.write(dir, "app.go", strings.Replace(goodCode, "x + y", "y + x", 1))
-		return built{Subject: "simplify the sum"}
+		return built{ExistingDefects: none, StillOpen: none, Subject: "simplify the sum"}
 	}
 	must(t, b.Run(t.Context()))
 	if log := b.log(); !strings.HasSuffix(log, "docs: add task T-02 from Verify\nfix: simplify the sum (T-02)") {
@@ -121,7 +121,7 @@ func TestVerifyGivesUp(t *testing.T) {
 	b.cast["builder"] = func(dir, _ string) any {
 		n++
 		b.write(dir, "app.go", goodCode+strings.Repeat("\n", n))
-		return built{Subject: "x"}
+		return built{ExistingDefects: none, StillOpen: none, Subject: "x"}
 	}
 	b.wantStop(b.Run(t.Context()), "after 2 fixes", "run")
 	if n != 3 || b.sent("POST") != "" {
@@ -157,7 +157,7 @@ func TestGapNeedsAFailingTest(t *testing.T) {
 			return good(dir, request)
 		}
 		b.write(dir, "app.go", strings.Replace(goodCode, "x, err := strconv", "if a == \"\" {\n\t\ta = \"0\"\n\t}\n\tx, err := strconv", 1))
-		return built{Subject: "count empty as zero"}
+		return built{ExistingDefects: none, StillOpen: none, Subject: "count empty as zero"}
 	}
 	must(t, b.Run(t.Context()))
 	if pr := b.sent("POST /repos/someone/app/pulls"); !strings.Contains(pr, "`TestF001AC01GapEmpty` | failed | passed |") {

@@ -57,6 +57,8 @@ type CLI struct {
 	line   string // the command as typed, for the transcript
 	// GitHubAPI is the address of GitHub's API. Empty means the real one.
 	GitHubAPI string
+	// Releases is where the published programs are. Empty means the real place.
+	Releases string
 }
 
 type command func(*CLI, context.Context, []string) error
@@ -135,7 +137,11 @@ func (c *CLI) init(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	created, kept, err := scaffold.Write(repo.Dir, scaffold.Project, scaffold.Values{Maintainer: owner, Version: pinned()})
+	v := scaffold.Values{Maintainer: owner, Version: pinned()}
+	if v.SHA256, err = c.checksum(ctx, v.Version); err != nil {
+		return err
+	}
+	created, kept, err := scaffold.Write(repo.Dir, scaffold.Project, v)
 	for _, f := range created {
 		c.say("created  %s\n", f)
 	}

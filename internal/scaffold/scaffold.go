@@ -19,6 +19,7 @@ import (
 type Values struct {
 	Maintainer  string // project files
 	Version     string // of tuskfish, for the project's CI
+	SHA256      string // of the published program of that version; empty if there is none
 	ID          string // plugin
 	MaxCriteria int    // plugin
 }

@@ -19,6 +19,8 @@ The agents' account must not be yours: GitHub does not let anyone approve their 
 3. In GitHub, protect `main`: require a pull request with one approval, and require the checks `tuskfish` (the CI) and `tuskfish/verify` (the seal that only a finished Verify gives).
 4. `tuskfish doctor` says what is still missing, with the page to open and what to choose there.
 
+The CI downloads the program that was published for the version of your tuskfish, and refuses it if its SHA-256 is not the one written in the workflow. When no program was published for that version, the CI compiles it.
+
 When tuskfish changes, run `tuskfish upgrade` in the project. It changes only the files that belong to tuskfish, and commits nothing.
 
 ## A feature

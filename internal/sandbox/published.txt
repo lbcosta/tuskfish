@@ -1,0 +1,2 @@
+# The images published by the release workflow: the local tag, then the digest
+# in ghcr.io. A line whose files changed since is ignored, and the image built.

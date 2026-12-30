@@ -112,10 +112,27 @@ type State struct {
 	VerifyLoops int     `json:"verify_loops,omitempty"`
 	GapTests    int     `json:"gap_tests,omitempty"` // tests written for gaps, to number the files
 
+	Declared []Declared `json:"declared,omitempty"` // what the agents found or left open
+
 	Shipped string `json:"shipped,omitempty"` // commit sent and sealed
 	Stopped string `json:"stopped,omitempty"` // why the last run ended early
 	PR      int    `json:"pr,omitempty"`
 	Issue   int    `json:"issue,omitempty"`
+}
+
+// Kinds of what an agent declares.
+const (
+	ExistingDefect = "existing defect"
+	LeftOpen       = "left open"
+)
+
+// Declared is something that an agent says outside its task: a defect that the
+// code already had, or something that stays to be done.
+type Declared struct {
+	Kind string `json:"kind"`
+	From string `json:"from"`           // the agent's name on the screen
+	Task string `json:"task,omitempty"` // empty for what the plan declared
+	Text string `json:"text"`
 }
 
 // Stage is one step of Verify and what it found.

@@ -127,6 +127,7 @@ func (f *Flow) body(ctx context.Context, s spec.Spec, r checks.Results) (string,
 	}
 	section("Earlier tests that changed", edited, "None.")
 	section("What went beyond the plan", outside, "Nothing.")
+	section("Found on the way and not fixed", f.declared(), "Nothing.")
 	b.WriteString("\n<details><summary>What the reviewers noticed and did not block</summary>\n")
 	section("Notes", f.readerNotes(), "Nothing.")
 	b.WriteString("\n</details>\n")

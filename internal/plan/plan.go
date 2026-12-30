@@ -30,6 +30,8 @@ type Plan struct {
 	ADRs            []ADR    `json:"adrs" doc:"Only decisions that are hard to undo, that would surprise whoever reads the code, and that had a real alternative. Usually empty."`
 	HardToUndo      []string `json:"hard_to_undo" doc:"In English. Decisions that are hard to undo and have no ADR. Usually empty."`
 	WideChange      string   `json:"wide_change" doc:"In English. One mechanical change across the whole code that must reach main in a pull request of its own before this feature. Almost always empty."`
+	ExistingDefects []string `json:"existing_defects" doc:"In English. Defects that the code already has today and that this feature does not fix, one sentence each, with the file. Only what you saw in the code. Usually empty."`
+	LeftOut         []string `json:"left_out" doc:"In English. What the spec or the plan postpones on purpose and someone must remember, one sentence each. Usually empty."`
 	Research        string   `json:"research" doc:"What you read on the sites, in English, as Markdown, with the address of the source beside each claim. Empty if you opened no site."`
 	Lookups         []Lookup `json:"lookups" doc:"Only when the plan depends on a site that the request does not list. Then leave every other field empty. Usually empty."`
 }

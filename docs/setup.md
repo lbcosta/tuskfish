@@ -54,6 +54,8 @@ The screens call each agent by its role. The model behind it is in `workflow.yam
 
 Claude and Gemini appear only where you deal with the accounts: `login` and `doctor`.
 
+The pull request has a section, "Found on the way and not fixed", with what the Planner and the Builder declared: defects that the code already had and things left to be done. The Code Reviewer receives the same list, as hints to check.
+
 What a reviewer finds has one of three levels:
 
 | Level | Meaning | What happens |

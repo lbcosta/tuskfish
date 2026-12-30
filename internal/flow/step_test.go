@@ -89,7 +89,7 @@ func TestStepShowsARefusal(t *testing.T) {
 	b.Step = true
 	b.cast["builder"] = func(dir, _ string) any {
 		b.write(dir, "app.go", stubCode+"\n// nothing\n")
-		return built{Report: "Done."}
+		return built{ExistingDefects: none, StillOpen: none, Report: "Done."}
 	}
 	b.answers("yes", "yes", "yes", "yes", "no")
 	b.wantStop(b.Run(t.Context()), "You stopped here", "run -step")

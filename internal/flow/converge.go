@@ -46,7 +46,7 @@ func (f *Flow) converge(ctx context.Context, in *inspection) (*failure, error) {
 	}
 	defer remove()
 	request := fmt.Sprintf("Compare the code with the spec of feature %s, in %s. The test function of a gap is named like %sGap, with the number of its criterion.\n\n%s",
-		f.Feature.ID, f.Feature.Folder(), testName(f.Feature.ID, "AC-01"), prompt("blocking.md")+"\n\n"+prompt("notes.md"))
+		f.Feature.ID, f.Feature.Folder(), testName(f.Feature.ID, "AC-01"), prompt("blocking.md")+"\n\n"+prompt("notes.md")) + f.hints()
 	got, _, err := agent.Ask[divergence](ctx, f.Agents, f.session("code-reviewer", "code-reviewer", dir, request))
 	if err != nil {
 		return nil, err

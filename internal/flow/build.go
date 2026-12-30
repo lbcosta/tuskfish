@@ -23,6 +23,9 @@ type built struct {
 	OutsideSeam string `json:"outside_seam" doc:"In English. Why you changed code files that the seam does not list. Empty if you did not."`
 	WrongTest   string `json:"wrong_test" doc:"In English. The name of an acceptance test, or of an earlier test, that contradicts the spec, and how. Empty otherwise."`
 	WrongTask   string `json:"wrong_task" doc:"In English. Why the plan or the task makes the criterion impossible. Empty otherwise."`
+
+	ExistingDefects []string `json:"existing_defects" doc:"In English. Defects that the code already has today and that this feature does not fix, one sentence each, with the file. Only what you saw in the code. Usually empty."`
+	StillOpen       []string `json:"still_open" doc:"In English. What you know is missing after this task: a case without a test, a check you could not run. One sentence each. Empty if nothing."`
 }
 
 // crew is the Builder's current session.
@@ -389,5 +392,6 @@ func (f *Flow) commitTask(ctx context.Context, t plan.Task, got built, v verdict
 	if err := f.commitTree(ctx, v.tree, subject(t, got.Subject), files); err != nil {
 		return err
 	}
+	f.declare("builder", t.ID, got.ExistingDefects, got.StillOpen)
 	return f.done(t)
 }

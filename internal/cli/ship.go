@@ -10,6 +10,7 @@ import (
 
 	"github.com/lbcosta/tuskfish/internal/checks"
 	"github.com/lbcosta/tuskfish/internal/config"
+	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/flow"
 	"github.com/lbcosta/tuskfish/internal/github"
 	"github.com/lbcosta/tuskfish/internal/gitx"
@@ -51,7 +52,37 @@ func (c *CLI) status(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return c.withFlow(ctx, id, func(f *flow.Flow) error { return f.Status(ctx) })
+	repo, store, err := c.project(ctx)
+	if err != nil {
+		return err
+	}
+	release, err := store.Lock()
+	if err != nil {
+		return err
+	}
+	defer release()
+	f, err := store.Open(id)
+	if err != nil {
+		return err
+	}
+	return c.recording(f.Dir, c.line, func() error { return c.showStatus(ctx, repo, store, f) })
+}
+
+// showStatus first cleans up after a merge, which status is the moment to find.
+func (c *CLI) showStatus(ctx context.Context, repo gitx.Repo, store feature.Store, f *feature.Feature) error {
+	w, err := c.outside(ctx, repo, f)
+	if err != nil {
+		return err
+	}
+	_ = w.Cleanup(ctx) // it says what failed, and status goes on
+	if f.Cleaned {
+		return w.Status(ctx)
+	}
+	cfg, err := readable(repo.Dir, f.Tree)
+	if err != nil {
+		return err
+	}
+	return c.workWith(ctx, repo, store, f, cfg, func(w *flow.Flow) error { return w.Status(ctx) })
 }
 
 // notes asks which notes of the reviewers become work, and does the work.

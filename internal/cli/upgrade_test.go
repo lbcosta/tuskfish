@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -158,5 +160,78 @@ func TestAFeatureFromBeforeTheUpgrade(t *testing.T) {
 	want := "feature 001 started before the upgrade of the project. Bring main into it:\n  git -C " + tree + " fetch origin main\n  git -C " + tree + " merge origin/main\nThen run the same command again"
 	if err == nil || err.Error() != want {
 		t.Error(err)
+	}
+}
+
+// shippedBeforeUpgrade is a merged feature whose folder has the old settings,
+// in a project that was upgraded afterwards, with a GitHub that knows its pull
+// request.
+func shippedBeforeUpgrade(t *testing.T) (*CLI, *bytes.Buffer, string) {
+	t.Helper()
+	top := t.TempDir()
+	for _, name := range []string{"XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(name, filepath.Join(top, name))
+	}
+	repo, c, out := oldProject(t)
+	models := func() {
+		must(t, workspace.Write(repo.Dir, config.File, strings.ReplaceAll(read(t, repo.Dir, config.File), "choose-one", "a-model")))
+		_, err := repo.Commit(t.Context(), "chore: models", ".")
+		must(t, err)
+	}
+	models()
+	tree := filepath.Join(top, "tree")
+	_, err := repo.Git(t.Context(), "worktree", "add", "-q", "-b", "feature/001-x", tree)
+	must(t, err)
+	sha := head(t, repo)
+	must(t, c.upgradeTo(t.Context(), repo, newVersion))
+	models()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "/git/ref/"):
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			_, _ = w.Write([]byte(`{"number":5,"state":"closed","merged":true,"head":{"sha":"` + sha + `"}}`))
+		}
+	}))
+	t.Cleanup(s.Close)
+	c.GitHubAPI = s.URL
+	must(t, workspace.Write(top, "XDG_CONFIG_HOME/tuskfish/github-token", "x"))
+	must(t, workspace.Write(top, "XDG_STATE_HOME/tuskfish/someone-app/001/state.json",
+		`{"id":"001","branch":"feature/001-x","tree":"`+tree+`","shipped":"`+sha+`","pr":5}`))
+	out.Reset()
+	return c, out, tree
+}
+
+func TestCleansAFeatureFromBeforeTheUpgrade(t *testing.T) {
+	c, out, tree := shippedBeforeUpgrade(t)
+	err := c.Run(t.Context(), []string{"approve", "001"})
+	if err == nil || !strings.Contains(err.Error(), "started before the upgrade") {
+		t.Fatal("the other commands must still stop:", err)
+	}
+	out.Reset()
+	must(t, c.Run(t.Context(), []string{"status", "001"}))
+	if _, err := os.Stat(tree); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the folder is still there:", err, out)
+	}
+	for _, want := range []string{"Removed its folder", "Feature 001 is finished: the pull request was merged.", "PR: https://github.com/someone/app/pull/5"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	for _, command := range [][]string{{"approve", "001"}, {"run", "001"}, {"chat", "001"}} {
+		err := c.Run(t.Context(), command)
+		if err == nil || err.Error() != "feature 001 is finished and its folder was removed" {
+			t.Error(command, err)
+		}
+	}
+}
+
+func TestChatCleansTheMergedFeaturesFirst(t *testing.T) {
+	c, out, tree := shippedBeforeUpgrade(t)
+	repo, store, err := c.project(t.Context())
+	must(t, err)
+	c.cleanMerged(t.Context(), repo, store)
+	if _, err := os.Stat(tree); !errors.Is(err, os.ErrNotExist) || !strings.Contains(out.String(), "Feature 001 was merged.") {
+		t.Error("the folder is still there:", err, out)
 	}
 }

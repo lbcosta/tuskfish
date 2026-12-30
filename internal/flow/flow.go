@@ -17,6 +17,7 @@ import (
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/github"
+	"github.com/lbcosta/tuskfish/internal/gitx"
 	"github.com/lbcosta/tuskfish/internal/spec"
 	"github.com/lbcosta/tuskfish/internal/workspace"
 	"github.com/lbcosta/tuskfish/templates"
@@ -34,9 +35,12 @@ type Flow struct {
 	// Reopen goes back to the interview of the spec with a first message. It may
 	// be nil, and then nothing is asked.
 	Reopen  func(ctx context.Context, say string) error
-	Version string   // of tuskfish, for the telemetry
-	Step    bool     // wait for the maintainer after each step
-	ready   []string // tasks that needed no work, not told yet
+	Version string    // of tuskfish, for the telemetry
+	Main    gitx.Repo // the maintainer's own folder, for the cleanup
+	// MeterDir holds the measurements, for the cleanup of a measured feature.
+	MeterDir string
+	Step     bool     // wait for the maintainer after each step
+	ready    []string // tasks that needed no work, not told yet
 }
 
 // Stop is a pause that waits for the maintainer. It is not a defect.

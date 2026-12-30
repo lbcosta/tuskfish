@@ -33,6 +33,8 @@ When tuskfish changes, run `tuskfish upgrade` in the project. It changes only th
 | `tuskfish notes 001` | Shows the notes that did not block, none marked. The marked ones become one task, and Verify runs again; the others do not come back |
 | `tuskfish status 001` | Shows where the feature is and why it stopped |
 
+After the merge, `status` of the feature, and `chat` without a number, remove its folder, its branches and its notice issue, unless something there would be lost. The records stay in `~/.local/state/tuskfish/`.
+
 The screens of `check`, `status` and `doctor` begin with the result and end with what to do next. Text is broken between words at 90 columns; only a path or an address alone in its line goes past that.
 
 - `check` says whether the spec passed, or lists the gaps that block it. Then comes what the Spec Reviewer understood (what changes, what stays out, the hardest case), its notes, and under `Next` the commands: to read the spec, to go back to the interview and to approve. With gaps, `Next` has only `tuskfish chat 001`.

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -99,6 +100,9 @@ func (c *CLI) chat(ctx context.Context, args []string) error {
 	if a.id == "constitution" {
 		return c.constitution(ctx, repo, flow.Draft{Dir: filepath.Join(store.Dir, "constitution")})
 	}
+	if a.id == "" {
+		c.cleanMerged(ctx, repo, store)
+	}
 	f, err := c.pick(ctx, store, a.id, a.meter)
 	if err != nil {
 		return err
@@ -141,6 +145,9 @@ func (c *CLI) talk(ctx context.Context, repo gitx.Repo, store feature.Store, f *
 func (c *CLI) pick(ctx context.Context, store feature.Store, id, meter string) (*feature.Feature, error) {
 	if id != "" {
 		f, err := store.Open(id)
+		if err == nil {
+			err = finished(f)
+		}
 		if err != nil || meter == "" || f.Meter == meter {
 			return f, err
 		}
@@ -279,6 +286,76 @@ func settings(main, dir, id string) (config.Config, error) {
 	return cfg, fmt.Errorf("feature %s started before the upgrade of the project. Bring main into it:\n  git -C %s fetch origin main\n  git -C %s merge origin/main\nThen run the same command again", id, dir, dir)
 }
 
+// readable is settings for what only reads the project, such as status: a
+// feature from before an upgrade is not stopped, and one whose folder is gone
+// is read with the settings of the main folder.
+func readable(main, dir string) (config.Config, error) {
+	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+		dir = main
+	}
+	return config.LoadUpgraded(filepath.Join(dir, config.File))
+}
+
+func finished(f *feature.Feature) error {
+	if f.Cleaned {
+		return fmt.Errorf("feature %s is finished and its folder was removed", f.ID)
+	}
+	return nil
+}
+
+// cleanMerged removes what the merged features of the project left behind. It
+// never stops the command that was asked for: each cleanup says what happened,
+// and what is left is tried again.
+func (c *CLI) cleanMerged(ctx context.Context, repo gitx.Repo, store feature.Store) {
+	release, err := store.Lock()
+	if err != nil {
+		return // another command is at work, and will find them later
+	}
+	defer release()
+	features, err := store.All()
+	if err != nil {
+		c.say("WARNING: the merged features were not cleaned up: %v\n", err)
+		return
+	}
+	for _, f := range features {
+		if f.PR == 0 || f.Cleaned {
+			continue
+		}
+		w, err := c.outside(ctx, repo, f)
+		if err != nil {
+			return // without the token there is nothing to ask GitHub
+		}
+		_ = w.Cleanup(ctx) // it says what failed
+	}
+}
+
+// outside is a flow for what needs only GitHub and the folders, and no
+// settings: the cleanup, and the status of a cleaned feature.
+func (c *CLI) outside(ctx context.Context, repo gitx.Repo, f *feature.Feature) (*flow.Flow, error) {
+	client, err := c.github(ctx, repo)
+	if err != nil {
+		return nil, err
+	}
+	meter, err := config.MeterDir()
+	if err != nil {
+		return nil, err
+	}
+	return &flow.Flow{Feature: f, Out: c.Out, GitHub: client, Main: repo, MeterDir: meter}, nil
+}
+
+func (c *CLI) github(ctx context.Context, repo gitx.Repo) (github.Client, error) {
+	keys, err := logins()
+	if err != nil {
+		return github.Client{}, err
+	}
+	token, err := keys.GitHub()
+	if err != nil {
+		return github.Client{}, err
+	}
+	owner, name, err := repo.GitHub(ctx)
+	return github.Client{Token: token, Owner: owner, Name: name, API: c.GitHubAPI}, err
+}
+
 // withFlow opens a feature for work and closes it afterwards.
 func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error) error {
 	repo, store, err := c.project(ctx)
@@ -294,6 +371,9 @@ func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error
 	if err != nil {
 		return err
 	}
+	if err := finished(f); err != nil {
+		return err
+	}
 	return c.recording(f.Dir, c.line, func() error { return c.work(ctx, repo, store, f, do) })
 }
 
@@ -303,6 +383,10 @@ func (c *CLI) work(ctx context.Context, repo gitx.Repo, store feature.Store, f *
 	if err != nil {
 		return err
 	}
+	return c.workWith(ctx, repo, store, f, cfg, do)
+}
+
+func (c *CLI) workWith(ctx context.Context, repo gitx.Repo, store feature.Store, f *feature.Feature, cfg config.Config, do func(*flow.Flow) error) error {
 	if p := cfg.Pending(); len(p) > 0 {
 		return fmt.Errorf("choose in %s the model of: %s", config.File, strings.Join(p, ", "))
 	}
@@ -322,15 +406,15 @@ func (c *CLI) flow(ctx context.Context, repo gitx.Repo, store feature.Store, f *
 	if err != nil {
 		return nil, err
 	}
-	token, err := keys.GitHub()
-	if err != nil {
-		return nil, err
-	}
 	dirs, err := config.UserDirs()
 	if err != nil {
 		return nil, err
 	}
-	owner, name, err := repo.GitHub(ctx)
+	client, err := c.github(ctx, repo)
+	if err != nil {
+		return nil, err
+	}
+	meter, err := config.MeterDir()
 	if err != nil {
 		return nil, err
 	}
@@ -343,7 +427,7 @@ func (c *CLI) flow(ctx context.Context, repo gitx.Repo, store feature.Store, f *
 	}
 	return &flow.Flow{
 		Feature: f, Config: cfg, Ask: c.Ask, Out: c.Out, Version: version(), Reopen: reopen,
-		GitHub: github.Client{Token: token, Owner: owner, Name: name},
+		GitHub: client, Main: repo, MeterDir: meter,
 		Checks: checks.Checker{Containers: c.Docker, Modules: checks.ModulesDir(dirs.Cache, filepath.Base(store.Dir))},
 		Agents: &agent.Runner{
 			Containers: c.Docker, Logins: keys, LogDir: filepath.Join(f.Dir, "sessions"),

@@ -23,6 +23,15 @@ func UserDirs() (Dirs, error) {
 	}, nil
 }
 
+// MeterDir is where the measurements live unless METER_DIR says otherwise.
+func MeterDir() (string, error) {
+	if d := os.Getenv("METER_DIR"); d != "" {
+		return filepath.Abs(d)
+	}
+	home, err := os.UserHomeDir()
+	return filepath.Join(home, ".local", "share", "tuskfish-meter"), err
+}
+
 func xdg(variable, home, fallback string) string {
 	if v := os.Getenv(variable); filepath.IsAbs(v) {
 		return v

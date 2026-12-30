@@ -133,3 +133,20 @@ func TestPush(t *testing.T) {
 		t.Error(got, err)
 	}
 }
+
+func TestDeletingABranchThatIsGone(t *testing.T) {
+	message := "Reference does not exist"
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"message":"` + message + `"}`))
+	}))
+	defer s.Close()
+	c := Client{Token: "x", Owner: "someone", Name: "app", API: s.URL}
+	if err := c.DeleteBranch(t.Context(), "feature/001-x"); err != nil {
+		t.Error(err)
+	}
+	message = "Cannot delete this branch"
+	if c.DeleteBranch(t.Context(), "feature/001-x") == nil {
+		t.Error("another refusal must be an error")
+	}
+}

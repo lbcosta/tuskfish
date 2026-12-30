@@ -55,6 +55,8 @@ type CLI struct {
 	Out    io.Writer
 	Docker sandbox.Docker
 	line   string // the command as typed, for the transcript
+	// GitHubAPI is the address of GitHub's API. Empty means the real one.
+	GitHubAPI string
 }
 
 type command func(*CLI, context.Context, []string) error

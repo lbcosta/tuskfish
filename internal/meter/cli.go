@@ -67,13 +67,7 @@ var commands = map[string]command{
 }
 
 // DefaultDir is where the measurements live unless METER_DIR says otherwise.
-func DefaultDir() (string, error) {
-	if d := os.Getenv("METER_DIR"); d != "" {
-		return filepath.Abs(d)
-	}
-	home, err := os.UserHomeDir()
-	return filepath.Join(home, ".local", "share", "tuskfish-meter"), err
-}
+func DefaultDir() (string, error) { return config.MeterDir() }
 
 // Run executes one command.
 func (c *CLI) Run(ctx context.Context, args []string) error {

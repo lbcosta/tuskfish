@@ -13,7 +13,7 @@ import (
 
 func TestStatusSaysHowThePullRequestEnded(t *testing.T) {
 	for answer, want := range map[string]string{
-		`{"html_url":"https://hub/5","state":"closed","merged":true}`:  "the feature is finished",
+		`{"html_url":"https://hub/5","state":"closed","merged":true}`:  "is finished: the pull request was merged",
 		`{"html_url":"https://hub/5","state":"closed","merged":false}`: "closed without a merge",
 		`{"html_url":"https://hub/5","state":"open","merged":false}`:   "CI: ",
 	} {

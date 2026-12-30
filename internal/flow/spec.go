@@ -2,6 +2,7 @@ package flow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,9 +21,11 @@ func tempDir() (string, func(), error) {
 }
 
 type specGaps struct {
-	Understanding string    `json:"understanding" doc:"In your own words, up to 8 short plain lines: what changes for the user, what stays out and the hardest case."`
-	Blockers      []specGap `json:"blockers"`
-	Notes         []note    `json:"notes"`
+	Changes     string    `json:"changes" doc:"In your own words, up to 4 short plain lines: what changes for the user."`
+	StaysOut    string    `json:"stays_out" doc:"In your own words, up to 4 short plain lines: what stays out."`
+	HardestCase string    `json:"hardest_case" doc:"In your own words, up to 4 short plain lines: the hardest case."`
+	Blockers    []specGap `json:"blockers"`
+	Notes       []note    `json:"notes"`
 }
 
 type specGap struct {
@@ -40,7 +43,8 @@ func (f *Flow) Check(ctx context.Context, skipReview bool) error {
 		return err
 	}
 	if hash == f.Feature.ApprovedSpec {
-		f.say("This version of the spec is already approved. To go on: %s", f.command("run"))
+		f.say("%s", f.style().Green("✓ Spec "+f.Feature.ID+" is already approved."))
+		f.showNext("  " + f.command("run"))
 		return nil
 	}
 	if err := f.checkSpec(s, hash); err != nil {
@@ -55,7 +59,7 @@ func (f *Flow) Check(ctx context.Context, skipReview bool) error {
 	if err := f.review(ctx, hash, skipReview); err != nil {
 		return err
 	}
-	return f.reviewed()
+	return f.reviewed(len(s.Criteria))
 }
 
 func (f *Flow) review(ctx context.Context, hash string, skip bool) error {
@@ -80,19 +84,31 @@ func (f *Flow) checkSpec(s spec.Spec, hash string) error {
 		return err
 	}
 	if len(problems) > 0 {
-		return f.stop("chat", "The spec did not pass the check:\n- %s", strings.Join(problems, "\n- "))
+		f.say("%s\n", f.style().Red("✗ Spec "+f.Feature.ID+" did not pass the check."))
+		f.showNumbered(problems)
+		f.showNext("  tuskfish chat " + f.Feature.ID)
+		return shown(f.stop("chat", "The spec did not pass the check:\n- %s", strings.Join(problems, "\n- ")))
 	}
-	f.say("Spec check: %d criteria, all good.", len(s.Criteria))
 	return nil
 }
 
-// outOfRounds keeps the last blockers and hands the decision to the maintainer.
-func (f *Flow) outOfRounds(hash string) {
-	f.say("The Spec Reviewer already read this spec %d times, the limit in workflow.yaml. It will not be called again: the decision is yours.", f.Feature.SpecRounds)
-	last := feature.Review{Hash: hash}
-	if r := f.Feature.SpecReview; r != nil {
-		last.Blockers, last.Recommended, last.Optional, last.Understanding = r.Blockers, r.Recommended, r.Optional, r.Understanding
+// shown marks a stop whose reason is already on the screen.
+func shown(err error) error {
+	if s, ok := errors.AsType[Stop](err); ok {
+		s.Shown = true
+		return s
 	}
+	return err
+}
+
+// outOfRounds keeps the last blockers: the decision is now the maintainer's.
+func (f *Flow) outOfRounds(hash string) {
+	last := feature.Review{}
+	if r := f.Feature.SpecReview; r != nil {
+		last = *r
+		last.Skipped = false
+	}
+	last.Hash = hash
 	f.Feature.SpecReview = &last
 }
 
@@ -133,23 +149,25 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 		return err
 	}
 	r := sorted(dir, got.Notes)
-	r.Hash, r.Understanding = hash, strings.TrimSpace(got.Understanding)
+	r.Hash = hash
+	r.Changes, r.StaysOut, r.HardestCase = strings.TrimSpace(got.Changes), strings.TrimSpace(got.StaysOut), strings.TrimSpace(got.HardestCase)
 	for _, b := range got.Blockers {
 		if slices.Contains(settled, b.Settled) {
-			f.say("Left out, because you already settled %s: %s", b.Settled, b.Problem)
+			f.show("Left out, because you already settled %s: %s", b.Settled, b.Problem)
 			continue
 		}
 		f.Feature.Gaps++
-		r.Blockers = append(r.Blockers, fmt.Sprintf("GAP-%02d (%s): %s Suggestion: %s", f.Feature.Gaps, b.Criterion, b.Problem, b.Suggestion))
+		r.Blockers = append(r.Blockers, fmt.Sprintf("GAP-%02d (%s): %s Suggestion: %s", f.Feature.Gaps, b.Criterion, oneLine(b.Problem), oneLine(b.Suggestion)))
 	}
 	f.Feature.SpecReview = &r
 	f.Feature.SpecRounds++
+	f.say("") // the result stands apart from the progress
 	return f.Feature.Record("spec-review", r)
 }
 
 // reviewed shows the review, leaves it where the interview can read it, and
 // says what comes next.
-func (f *Flow) reviewed() error {
+func (f *Flow) reviewed(criteria int) error {
 	r := f.Feature.SpecReview
 	if err := f.Feature.Save(); err != nil {
 		return err
@@ -157,35 +175,12 @@ func (f *Flow) reviewed() error {
 	if err := f.writeReview(*r); err != nil {
 		return err
 	}
-	if r.Skipped {
-		f.say("The Spec Reviewer is off for this feature, by the draw.")
+	blocked := len(r.Blockers) > 0 && f.Feature.SpecRounds < f.Config.Goldfish.MaxRounds
+	f.showReview(*r, criteria, blocked)
+	if blocked {
+		return shown(f.stop("chat", "The Spec Reviewer found %d gap(s):\n- %s\nThe interview will receive this list.", len(r.Blockers), strings.Join(r.Blockers, "\n- ")))
 	}
-	f.sayUnderstanding(*r)
-	f.sayNotes(*r)
-	if len(r.Blockers) > 0 && f.Feature.SpecRounds < f.Config.Goldfish.MaxRounds {
-		return f.stop("chat", "The Spec Reviewer found %d gap(s):\n- %s\nThe interview will receive this list.", len(r.Blockers), strings.Join(r.Blockers, "\n- "))
-	}
-	for _, b := range r.Blockers {
-		f.say("Open gap: %s", b)
-	}
-	f.say("\nYour turn: read the spec at\n%s\nIf it is right: tuskfish approve %s\nTo watch the work and confirm each step: tuskfish approve -step %s", f.path(f.Feature.Spec()), f.Feature.ID, f.Feature.ID)
 	return nil
-}
-
-// sayUnderstanding shows what the text says to someone who only has the text.
-func (f *Flow) sayUnderstanding(r feature.Review) {
-	if r.Understanding != "" {
-		f.say("\nWhat the Spec Reviewer understood from the spec:\n%s\nIf this is not what you want, the text is wrong: tuskfish chat %s\n", r.Understanding, f.Feature.ID)
-	}
-}
-
-func (f *Flow) sayNotes(r feature.Review) {
-	if len(r.Recommended) > 0 {
-		f.say(feature.Recommended+", before you approve (tuskfish chat %s takes them to the interview):\n%s", f.Feature.ID, bullets(r.Recommended))
-	}
-	if len(r.Optional) > 0 {
-		f.say(feature.Optional+", you can leave them as they are:\n%s", bullets(r.Optional))
-	}
 }
 
 // ReviewDir is mounted in the interview's container.
@@ -195,7 +190,11 @@ func (f *Flow) writeReview(r feature.Review) error {
 	if err := os.MkdirAll(ReviewDir(f.Feature), 0o700); err != nil {
 		return err
 	}
-	understood := r.Understanding
+	var read []string
+	for _, p := range parts(r) {
+		read = append(read, strings.TrimPrefix(p.title+":\n"+p.text, ":\n"))
+	}
+	understood := strings.Join(read, "\n\n")
 	if understood == "" {
 		understood = "Nobody read the spec."
 	}
@@ -231,12 +230,13 @@ func (f *Flow) Approve(ctx context.Context) error {
 	switch {
 	case len(r.Blockers) > 0:
 		confirm = f.Ask.Sure
-		question = fmt.Sprintf("The spec still has %d gap(s) that the Spec Reviewer reported. Do you approve it anyway?", len(r.Blockers))
+		question = fmt.Sprintf("The spec still has %d gap(s) that the Spec Reviewer reported.\nDo you approve it anyway?", len(r.Blockers))
 	case len(r.Recommended) > 0:
 		confirm = f.Ask.Sure
-		question = fmt.Sprintf("The Spec Reviewer recommends %d change(s) in the spec. Do you approve it as it is?", len(r.Recommended))
+		question = fmt.Sprintf("The Spec Reviewer recommends %d change(s) in the spec.\nDo you approve it as it is?", len(r.Recommended))
 	}
-	f.say("Feature %s: %s, with %d criteria.\n%s", f.Feature.ID, s.Title, len(s.Criteria), f.path(f.Feature.Spec()))
+	f.show("Feature %s: %s, with %d criteria.", f.Feature.ID, s.Title, len(s.Criteria))
+	f.say("%s\n", f.path(f.Feature.Spec()))
 	if err := f.sayGlossary(ctx); err != nil {
 		return err
 	}
@@ -275,7 +275,7 @@ func (f *Flow) approveNext(ctx context.Context) error {
 func (f *Flow) sayGlossary(ctx context.Context) error {
 	changed, err := f.changed(ctx, glossary)
 	if changed {
-		f.say("It also changes the project's glossary:\n%s", f.path(glossary))
+		f.say("It also changes the project's glossary:\n%s\n", f.path(glossary))
 	}
 	return err
 }

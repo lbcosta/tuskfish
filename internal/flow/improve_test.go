@@ -22,7 +22,7 @@ func (b *bench) missing(name string) {
 }
 
 func oneGap(settled string) specGaps {
-	return specGaps{Understanding: "Two numbers are added.", Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept.", Settled: settled}}, Notes: []note{}}
+	return specGaps{Changes: "Two numbers are added.", Blockers: []specGap{{Criterion: "AC-01", Problem: "And negative numbers?", Suggestion: "Accept.", Settled: settled}}, Notes: []note{}}
 }
 
 func TestWhatTheReaderUnderstoodIsShown(t *testing.T) {

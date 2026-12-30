@@ -281,30 +281,6 @@ func (f *Flow) Report(ctx context.Context, err error) error {
 	return f.Notify(ctx, why+". See the reason on the computer with: tuskfish status "+f.Feature.ID+". To go on: "+next)
 }
 
-// Status tells where the feature is and why it stopped.
-func (f *Flow) Status(ctx context.Context) error {
-	f.say("Feature %s, on branch %s", f.Feature.ID, f.Feature.Branch)
-	f.say("Spec approved: %s", yesNo(f.Feature.ApprovedSpec != ""))
-	f.say("Tasks ready: %d of %d", len(f.Feature.Done), len(f.Feature.Tasks))
-	for _, s := range f.Feature.Stages {
-		f.say("Verify, %s: %s", s.Name, s.Result)
-	}
-	if f.Feature.Stopped != "" {
-		f.say("\nWhy it stopped:\n%s", f.Feature.Stopped)
-	}
-	if f.Feature.PR == 0 {
-		return nil
-	}
-	return f.pullStatus(ctx)
-}
-
-func yesNo(v bool) string {
-	if v {
-		return "yes"
-	}
-	return "no"
-}
-
 // ended is what a pull request that is no longer open means for the feature.
 func ended(p github.Pull) string {
 	switch {
@@ -316,23 +292,41 @@ func ended(p github.Pull) string {
 	return ""
 }
 
-func (f *Flow) pullStatus(ctx context.Context) error {
+// pull is the feature's pull request and, while it is open, its CI.
+type pull struct {
+	github.Pull
+	ci   github.CI
+	link string // of the run of the CI
+}
+
+func (f *Flow) pull(ctx context.Context) (pull, error) {
 	p, err := f.GitHub.Pull(ctx, f.Feature.PR)
-	if err != nil {
-		return err
-	}
-	if end := ended(p); end != "" {
-		f.say("PR: %s\n%s", p.URL, end)
-		return nil
+	if err != nil || p.State != "open" {
+		return pull{Pull: p}, err
 	}
 	state, link, err := f.GitHub.CI(ctx, f.Feature.Head, Job)
+	return pull{p, state, link}, err
+}
+
+var ciSays = map[github.CI]string{
+	github.Pending: "not finished yet", github.Green: "passed", github.Red: "failed",
+	github.NotStarted: "GitHub did not start the CI, perhaps for lack of minutes. It is not an error in the code",
+}
+
+func (f *Flow) showPull(p pull) {
+	f.say("PR: %s", p.URL)
+	if end := ended(p.Pull); end != "" {
+		f.say("%s", end)
+		return
+	}
+	f.show("CI: %s %s", ciSays[p.ci], p.link)
+}
+
+func (f *Flow) pullStatus(ctx context.Context) error {
+	p, err := f.pull(ctx)
 	if err != nil {
 		return err
 	}
-	f.say("PR: %s", p.URL)
-	f.say("CI: %s %s", map[github.CI]string{
-		github.Pending: "not finished yet", github.Green: "passed", github.Red: "failed",
-		github.NotStarted: "GitHub did not start the CI, perhaps for lack of minutes. It is not an error in the code",
-	}[state], link)
+	f.showPull(p)
 	return nil
 }

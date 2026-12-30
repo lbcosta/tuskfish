@@ -257,14 +257,14 @@ func (f *Flow) approvePlan(ctx context.Context) error {
 		return err
 	}
 	if wide := f.Feature.Plan.WideChange; wide != "" {
-		f.say("The plan cannot go on. It needs this change first:\n%s\n%s\n", wide, wideHelp)
+		f.show("The plan cannot go on. It needs this change first:\n%s\n%s\n", wide, wideHelp)
 		return f.refusePlan(hash)
 	}
 	reasons := f.Feature.Plan.NeedsApproval(f.Config.MCP.Allowed)
 	if len(reasons) == 0 || hash == f.Feature.ApprovedPlan {
 		return f.approveRest(ctx)
 	}
-	f.say("Plan of feature %s\n\n%s\n\nIt needs you because:\n%s", f.Feature.ID, f.Feature.Plan.Summary, bullets(reasons))
+	f.show("Plan of feature %s\n\n%s\n\nIt needs you because:\n%s", f.Feature.ID, f.Feature.Plan.Summary, bullets(reasons))
 	f.sayRefusedNotes()
 	f.say("The summary may leave something out. The full plan:\n%s\n", f.path(f.Feature.Folder()+"/plan.md"))
 	yes, err := f.Ask.Sure("Do you approve the plan?")

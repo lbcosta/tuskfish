@@ -45,7 +45,12 @@ type Review struct {
 	Recommended []string `json:"recommended,omitempty"`
 	Optional    []string `json:"observations,omitempty"` // the name in features that already exist
 	Skipped     bool     `json:"skipped,omitempty"`
-	// Understanding is what the reviewer says the document means.
+	// What the reviewer says the document means.
+	Changes     string `json:"changes,omitempty"`
+	StaysOut    string `json:"stays_out,omitempty"`
+	HardestCase string `json:"hardest_case,omitempty"`
+	// Understanding is the same in one block, in reviews recorded before the
+	// three parts.
 	Understanding string `json:"understanding,omitempty"`
 }
 

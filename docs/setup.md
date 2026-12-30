@@ -32,6 +32,12 @@ When tuskfish changes, run `tuskfish upgrade` in the project. It changes only th
 | `tuskfish run -step 001` | The same, but after each step it shows what was done, where to read it and what comes next, and waits for you. `approve -step` approves and goes on in this mode. A task that was already done does not pause: its notice comes with the next screen |
 | `tuskfish status 001` | Shows where the feature is and why it stopped |
 
+The screens of `check`, `status` and `doctor` begin with the result and end with what to do next. Text is broken between words at 90 columns; only a path or an address alone in its line goes past that.
+
+- `check` says whether the spec passed, or lists the gaps that block it. Then comes what the Spec Reviewer understood (what changes, what stays out, the hardest case), its notes, and under `Next` the commands: to read the spec, to go back to the interview and to approve. With gaps, `Next` has only `tuskfish chat 001`.
+- `status` opens with one sentence, such as `Feature 001 is waiting for you: the plan needs your approval.`, then the spec, the tasks and Verify, and `Next`.
+- `doctor` lists what `FAILED` first, each with what to do, then what `PASSED`, and ends with `Ready.` or how many things to fix.
+
 Each task of the Builder opens with a line that says what it is about (the title of its first criterion), its criteria and its place, such as `AC-04 · 3 of 5`, and ends with the time of its sessions. While an agent works, the terminal shows one line for each thing it does, such as `reads app.go`, with the time since the session started. A command shows as the short description that the agent gave it, such as `runs the tests`, or as `runs a command`: the command itself is never on the screen. For the agents that write it also shows one thought at a time, a summary of the reasoning in the last lines, up to 4, that each new one replaces. The program of the reviewers does not show it. After 30 seconds of silence, a line in that same place says that the agent is still working and the last thing seen. Outside a terminal nothing is replaced, and each thought is a line of its own. Lines stop at 90 columns, or at the width of a narrower terminal. There is no color outside a terminal, with `TERM=dumb`, or with `NO_COLOR` set to anything. The full record of each session, commands included, stays in `~/.local/state/tuskfish/<owner>-<name>/<feature>/sessions/`.
 
 The screens call each agent by its role. The model behind it is in `workflow.yaml`:

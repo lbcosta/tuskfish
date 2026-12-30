@@ -40,6 +40,7 @@ type Flow struct {
 type Stop struct {
 	Reason, Next string
 	ByHand       bool // the maintainer chose to stop, so they need no notice
+	Shown        bool // the screen already said why, so it is not said again
 }
 
 func (s Stop) Error() string {

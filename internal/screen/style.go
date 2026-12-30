@@ -81,6 +81,15 @@ func Columns(text string) int {
 	return n
 }
 
+// Beside puts value after label, or alone on the next line when the two do not
+// fit: a path or an address cut in two does not open.
+func Beside(label, value string, width int) string {
+	if Columns(label)+Columns(value) <= width {
+		return label + value
+	}
+	return strings.TrimRight(label, " ") + "\n    " + value
+}
+
 var doubles = [][2]rune{{0x1100, 0x115F}, {0x2E80, 0xA4CF}, {0xAC00, 0xD7A3}, {0xF900, 0xFAFF}, {0xFF00, 0xFF60}, {0x1F300, 0x1FAFF}, {0x20000, 0x3FFFD}}
 
 func wide(r rune) bool {

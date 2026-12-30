@@ -256,7 +256,11 @@ func (f *Flow) showToApprove(ctx context.Context, s spec.Spec) error {
 	if err := f.showUnread(); err != nil {
 		return err
 	}
-	f.show("Feature %s: %s, with %d criteria.", f.Feature.ID, s.Title, len(s.Criteria))
+	kept := ""
+	if n := len(s.Kept()); n > 0 {
+		kept = fmt.Sprintf(", %d of them kept (behavior the application already has)", n)
+	}
+	f.show("Feature %s: %s, with %d criteria%s.", f.Feature.ID, s.Title, len(s.Criteria), kept)
 	f.say("%s\n", f.path(f.Feature.Spec()))
 	return f.sayGlossary(ctx)
 }

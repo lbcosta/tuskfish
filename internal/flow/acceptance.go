@@ -105,6 +105,7 @@ func (f *Flow) testsRequest(s spec.Spec) string {
 	if f.Feature.TestFeedback != "" {
 		b.WriteString("\nThese tests already exist and need another look. Change only what is wrong:\n" + f.Feature.TestFeedback + "\n")
 	}
+	b.WriteString("\n" + keptRules(s))
 	b.WriteString("\n" + prompt("tests.md") + "\n")
 	return b.String()
 }
@@ -144,11 +145,32 @@ func (f *Flow) testProblem(s spec.Spec, before checks.Results, v verdict, t chec
 	case !slices.Contains(s.Functional(), id):
 		return " names " + id + ", which is not a functional criterion of the spec"
 	case v.results.Status[t] == "skip":
-		return " is skipped. It must run and fail"
+		return " is skipped. It must run"
+	case slices.Contains(s.Kept(), id):
+		return keptProblem(id, v.results.Status[t])
 	case v.results.Status[t] == "pass" && fresh && !slices.Contains(f.Feature.Built, id):
 		return " already passes, before the code exists. It proves nothing yet: make it check what the criterion adds"
 	}
 	return ""
+}
+
+// keptProblem refuses the test of a criterion marked kept that does not pass
+// on the code as it is.
+func keptProblem(id, status string) string {
+	if status == "pass" {
+		return ""
+	}
+	return " fails, but " + id + " is marked kept: it must pass before the code changes. Test only what the application does today. If the criterion asks for something new, say so in spec_problem: the mark is wrong"
+}
+
+// keptRules tells the Tester which criteria are the exception to "every test
+// fails first".
+func keptRules(s spec.Spec) string {
+	text := "When a criterion mixes new behavior with behavior that stays, check both in the same test function, so that it fails today.\n"
+	for _, id := range s.Kept() {
+		text += id + " is marked kept: the application already does it. Its tests must pass now and after the change, unlike the others, which fail today. Call it through the interface that exists today.\n"
+	}
+	return text
 }
 
 func (f *Flow) saveTests(ctx context.Context, v verdict) error {
@@ -171,7 +193,11 @@ func (f *Flow) saveTests(ctx context.Context, v verdict) error {
 	if err != nil {
 		return err
 	}
-	return f.pause(ctx, "The acceptance tests are ready, and they fail as they should."+change, f.next(""), f.Feature.Folder()+"/red")
+	ready := "The acceptance tests are ready, and they fail as they should."
+	if s, _, err := f.spec(); err == nil && len(s.Kept()) > 0 {
+		ready += " Those of " + strings.Join(s.Kept(), ", ") + " pass, as kept criteria should."
+	}
+	return f.pause(ctx, ready+change, f.next(""), f.Feature.Folder()+"/red")
 }
 
 func earlier(d guard.Decl) feature.Edited {

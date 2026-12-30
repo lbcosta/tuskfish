@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"time"
 
 	"github.com/lbcosta/tuskfish/internal/checks"
 	"github.com/lbcosta/tuskfish/internal/config"
@@ -20,11 +21,12 @@ type CI struct {
 	Repo   gitx.Repo
 	Checks checks.Checker
 	Out    io.Writer
+	now    func() time.Time // time.Now, if nil
 }
 
 var specFile = regexp.MustCompile(`^specs/(\d{3})-[^/]+/spec\.md$`)
 
-// Run fails if any check does.
+// Run fails if any check does. It ends by saying how long each part took.
 func (c CI) Run(ctx context.Context) error {
 	base, err := c.Repo.Git(ctx, "merge-base", "HEAD", "origin/main")
 	if err != nil {
@@ -48,16 +50,24 @@ func (c CI) Run(ctx context.Context) error {
 	}
 	defer func() { _ = os.RemoveAll(top) }()
 	in := &inspection{dir: top + "/head", base: top + "/base"}
-	all := func(string) bool { return true }
-	if err := errors.Join(workspace.Export(ctx, c.Repo, "HEAD", in.dir, all), workspace.Export(ctx, c.Repo, base, in.base, all)); err != nil {
+	spent := newTimes(c.now)
+	defer spent.print(c.Out)
+	c.Checks.Containers = timed{c.Checks.Containers, spent, in}
+	if err := c.copies(ctx, spent, base, in); err != nil {
 		return err
 	}
 	for _, dir := range []string{in.base, in.dir} {
-		if err := c.modules(ctx, dir); err != nil {
+		if err := c.modules(doing(ctx, "download modules"), dir); err != nil {
 			return err
 		}
 	}
 	return c.stages(ctx, cfg, in)
+}
+
+func (c CI) copies(ctx context.Context, spent *times, base string, in *inspection) error {
+	defer spent.start("export the copies")()
+	all := func(string) bool { return true }
+	return errors.Join(workspace.Export(ctx, c.Repo, "HEAD", in.dir, all), workspace.Export(ctx, c.Repo, base, in.base, all))
 }
 
 func (c CI) modules(ctx context.Context, dir string) error {
@@ -75,7 +85,7 @@ func (c CI) stages(ctx context.Context, cfg config.Config, in *inspection) error
 	ok := true
 	for _, s := range []stage{{"tests", "", c.tests}, {"static", "", f.static}, {"dependencies", "", f.dependencies}, {"security", "", f.security}} {
 		in.notes = nil
-		bad, err := s.run(ctx, in)
+		bad, err := s.run(doing(ctx, s.name), in)
 		if err != nil {
 			return fmt.Errorf("the %s step did not finish: %w", s.name, err)
 		}

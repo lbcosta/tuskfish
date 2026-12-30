@@ -215,6 +215,8 @@ func (f *Flow) criteriaTable(s spec.Spec, r checks.Results, before map[string]bo
 			was := "not recorded"
 			if before[t.String()] {
 				was = "failed"
+			} else if c.Kept {
+				was = "passed, kept"
 			}
 			_, _ = fmt.Fprintf(&b, "| %s | `%s` | %s | %s |\n", cell(what), t, was, result)
 			what = "" // the text appears once

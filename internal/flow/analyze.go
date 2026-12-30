@@ -42,7 +42,7 @@ func (f *Flow) analyze(ctx context.Context) error {
 	defer remove()
 	f.say("The Plan Reviewer is checking the spec, the plan, the tasks and the tests...")
 	request := fmt.Sprintf("Analyze feature %s, in %s. Its acceptance tests are the functions whose names start with TestF%s. How each one fails today is in %s/red/.\n\nThe Tester had these rules.\n%s\n\n%s",
-		f.Feature.ID, f.Feature.Folder(), f.Feature.ID, f.Feature.Folder(), prompt("tests.md"), prompt("blocking.md")+"\n\n"+prompt("notes.md"))
+		f.Feature.ID, f.Feature.Folder(), f.Feature.ID, f.Feature.Folder(), prompt("tests.md"), prompt("blocking.md")+"\n\n"+prompt("notes.md")+"\n\nA criterion marked kept in the spec is behavior the application already has: its test passes from the start, has no log in red/, and that is right.")
 	got, _, err := agent.Ask[analysis](ctx, f.Agents, f.session("plan-reviewer", "plan-reviewer", dir, request))
 	if err != nil {
 		return err

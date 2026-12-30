@@ -109,3 +109,17 @@ func TestLongTitle(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestKeptCriterion(t *testing.T) {
+	s := Parse(strings.Replace(good, "(US-01, functional)", "(US-01, functional, kept)", 1))
+	if p := s.Problems(9); len(p) > 0 || !slices.Equal(s.Kept(), []string{"AC-01"}) || !slices.Equal(s.Functional(), []string{"AC-01"}) {
+		t.Error(p, s.Kept(), s.Functional())
+	}
+}
+
+func TestOnlyAFunctionalCriterionIsKept(t *testing.T) {
+	s := Parse(strings.Replace(good, "non-functional: security", "non-functional: security, kept", 1))
+	if p := strings.Join(s.Problems(9), "\n"); !strings.Contains(p, "AC-02 is marked kept, and only a functional criterion can be") {
+		t.Error(p)
+	}
+}

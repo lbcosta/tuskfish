@@ -57,6 +57,7 @@ For the user: one line without jargon with what changes for whoever uses it. It 
 - "Out of scope" is mandatory. If nothing was left out, ask the maintainer to confirm it and write "Nothing was left out."
 - Each criterion starts with a title in bold, in English, up to 60 letters: what the user can do, without IDs.
 - A functional criterion becomes an automated test. State the starting data, the action and the exact result: texts, numbers, status codes.
+- A test must fail before the code exists. When a criterion only describes what the application already does and must keep doing, mark it: `(US-01, functional, kept)`. Its test must pass before and after the change. Never mark one that asks for anything new: if only part of it is new, leave it unmarked.
 - Each constraint about what the application does is exercised by at least one criterion. Tests come only from the criteria: a promise without one is never tested. Near the limit of criteria, add the case to one that exists.
 - A refusal says the exact message and that nothing changed.
 - A criterion that is not functional names the step that measures it: `static`, `dependencies`, `security`, `convergence` or `measurement`.

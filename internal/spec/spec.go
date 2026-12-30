@@ -17,6 +17,7 @@ type Criterion struct {
 	ID         string
 	Stories    []string
 	Functional bool
+	Kept       bool   // the application already does it: its test passes before the code
 	Step       string // who measures it, when not functional
 	Title      string // short, in bold, at the start of the text; may be empty
 	Text       string
@@ -137,6 +138,8 @@ func (s *Spec) mark(c *Criterion, part string) {
 		c.Stories = append(c.Stories, part)
 	case part == "functional":
 		c.Functional = true
+	case part == "kept":
+		c.Kept = true
 	case other && slices.Contains(Steps, step):
 		c.Step = step
 	case part != "":
@@ -183,6 +186,9 @@ func (s Spec) links() []string {
 		if n := utf8.RuneCountInString(c.Title); n > longestTitle {
 			p = append(p, fmt.Sprintf("%s has a title of %d letters, and the limit is %d", c.ID, n, longestTitle))
 		}
+		if c.Kept && !c.Functional {
+			p = append(p, c.ID+" is marked kept, and only a functional criterion can be")
+		}
 		if c.Text == "" {
 			p = append(p, c.ID+" is empty")
 		}
@@ -212,6 +218,17 @@ func (s Spec) Functional() []string {
 	var out []string
 	for _, c := range s.Criteria {
 		if c.Functional {
+			out = append(out, c.ID)
+		}
+	}
+	return out
+}
+
+// Kept returns the IDs of the criteria that the application already meets.
+func (s Spec) Kept() []string {
+	var out []string
+	for _, c := range s.Criteria {
+		if c.Kept && c.Functional {
 			out = append(out, c.ID)
 		}
 	}

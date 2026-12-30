@@ -1,0 +1,1 @@
+Settle a point only if one of these files already answers it and you can quote the words. A choice about what the product does, what a screen says, what stays out or what is worth doing belongs to the maintainer, even if one option looks obvious. When in doubt, ask.

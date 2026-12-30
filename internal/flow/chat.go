@@ -28,15 +28,16 @@ const pluginPath = "/opt/tuskfish"
 
 // Interview is a conversation with Claude inside the container.
 type Interview struct {
-	Docker sandbox.Docker
+	Docker agent.Containers
 	Logins login.Store
 	Config config.Config
 	Env    map[string]string
 }
 
 // Spec opens, or resumes, the interview that writes a feature's spec. The
-// container can write only in the feature's folder and in the glossary.
-func (i Interview) Spec(ctx context.Context, f *feature.Feature) error {
+// container can write only in the feature's folder and in the glossary. say,
+// when it is not empty, is the first message of an interview that goes on.
+func (i Interview) Spec(ctx context.Context, f *feature.Feature, say string) error {
 	folder := filepath.Join(f.Tree, filepath.FromSlash(f.Folder()))
 	for _, d := range []string{folder, ReviewDir(f)} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -59,6 +60,9 @@ func (i Interview) Spec(ctx context.Context, f *feature.Feature) error {
 	args := []string{"/tuskfish:spec " + f.Folder()}
 	if resumable(home) {
 		args = []string{"--continue"}
+		if say != "" {
+			args = append(args, say)
+		}
 	}
 	err := i.open(ctx, home, mounts, scaffold.Values{ID: f.ID, MaxCriteria: i.Config.Spec.MaxCriteria}, args)
 	return errors.Join(err, i.recordCost(f, home))

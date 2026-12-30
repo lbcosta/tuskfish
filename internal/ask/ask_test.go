@@ -3,6 +3,8 @@ package ask
 import (
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -50,5 +52,16 @@ func TestDefaults(t *testing.T) {
 		if ok, err := ask(New(strings.NewReader(""), io.Discard), "?"); ok || !errors.Is(err, ErrClosed) {
 			t.Errorf("a closed input gave %v, %v", ok, err)
 		}
+	}
+}
+
+func TestAFileIsNotInteractive(t *testing.T) {
+	file, err := os.Create(filepath.Join(t.TempDir(), "in"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close() //nolint:errcheck // nothing was written
+	if New(file, io.Discard).Interactive() || !New(strings.NewReader(""), io.Discard).Interactive() {
+		t.Error("only a file that is not a terminal has nobody to answer")
 	}
 }

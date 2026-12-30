@@ -28,6 +28,16 @@ func New(in io.Reader, out io.Writer) *Terminal {
 	return &Terminal{Out: out, in: bufio.NewReader(in), file: file}
 }
 
+// Interactive says whether someone can answer. A pipe or a file is not a
+// terminal; an input that is not a file is taken as one.
+func (t *Terminal) Interactive() bool {
+	if t.file == nil {
+		return true
+	}
+	var s syscall.Termios
+	return termios(t.file.Fd(), syscall.TCGETS, &s) == nil
+}
+
 // ErrClosed means the input ended before an answer.
 var ErrClosed = errors.New("the input ended before the answer")
 

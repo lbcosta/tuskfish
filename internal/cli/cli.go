@@ -33,9 +33,9 @@ const usageText = `tuskfish: takes a feature from the request to the pull reques
   tuskfish doctor          checks the project, the environment and the isolation
 
   tuskfish chat constitution   interview that writes the project's constitution
-  tuskfish chat                starts a feature and opens the spec interview
-  tuskfish chat 001            goes back to the interview of feature 001
-  tuskfish check 001           checks the spec and asks the Spec Reviewer to read it
+  tuskfish chat                starts a feature: interview and check, until the approval
+  tuskfish chat 001            goes back to the interview of feature 001, then checks
+  tuskfish check 001           checks a spec that you edited by hand
   tuskfish approve 001         approves the spec, the sites to research or the plan, and goes on
   tuskfish run 001             takes the feature to the PR, or resumes where it stopped
   tuskfish run -step 001       the same, but waits for you after each step (also: approve -step)
@@ -45,8 +45,8 @@ const usageText = `tuskfish: takes a feature from the request to the pull reques
   tuskfish ci                  repeats on GitHub the checks that use no AI
 
 Only for measured features:
-  tuskfish chat -meter 07          links the feature to request 07 of the meter
-  tuskfish check -skip-review 001  skips the Spec Reviewer, if the draw said so
+  tuskfish chat -meter 07               links the feature to request 07 of the meter
+  tuskfish chat -meter 07 -skip-review  also skips the Spec Reviewer, if the draw said so
 `
 
 // CLI runs the commands.

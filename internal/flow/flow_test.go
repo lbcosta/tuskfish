@@ -42,6 +42,12 @@ func (a actors) Run(ctx context.Context, b sandbox.Box) error {
 	if b.Image == sandbox.Checks || b.Image == sandbox.Semgrep {
 		return a.tool(ctx, b)
 	}
+	if b.Name == "interview" { // the maintainer talks, and nothing answers here
+		if watch := a["watch"]; watch != nil {
+			watch(strings.Join(b.Command, " "), "")
+		}
+		return nil
+	}
 	name, request := "", ""
 	for i, arg := range b.Command {
 		if arg == "--agent" {
@@ -156,6 +162,7 @@ func newBench(t *testing.T) *bench {
 	b.Flow = &Flow{Feature: f, Config: cfg, Out: b.out, Checks: checks.Checker{Containers: b.cast, Modules: filepath.Join(top, "modules")}, Agents: &agent.Runner{Containers: b.cast, Logins: logins, LogDir: filepath.Join(f.Dir, "sessions"), Record: f.Record}}
 	b.writeSpec(goodSpec)
 	b.cast["spec-reviewer"] = func(string, string) any { return specGaps{Blockers: []specGap{}, Notes: []note{}} }
+	b.cast[""] = func(string, string) any { return answering() } // the settling session asks about everything
 	b.cast["planner"] = func(string, string) any { return goodPlan() }
 	b.cast["tester"] = func(dir, _ string) any { b.write(dir, testsFile, goodTests); return testsAnswer{} }
 	b.cast["plan-reviewer"] = func(string, string) any { return analysis{[]analysisGap{}, []note{}} }

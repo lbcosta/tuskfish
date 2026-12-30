@@ -31,6 +31,9 @@ type Flow struct {
 	GitHub  github.Client
 	Ask     *ask.Terminal
 	Out     io.Writer
+	// Reopen goes back to the interview of the spec with a first message. It may
+	// be nil, and then nothing is asked.
+	Reopen  func(ctx context.Context, say string) error
 	Version string   // of tuskfish, for the telemetry
 	Step    bool     // wait for the maintainer after each step
 	ready   []string // tasks that needed no work, not told yet

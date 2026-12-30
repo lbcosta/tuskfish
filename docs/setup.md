@@ -25,8 +25,8 @@ When tuskfish changes, run `tuskfish upgrade` in the project. It changes only th
 
 | Command | What it does |
 | --- | --- |
-| `tuskfish chat` | Interviews you and writes the spec |
-| `tuskfish check 001` | Checks the spec and asks the Spec Reviewer to read it |
+| `tuskfish chat` | Does everything until the approval: interviews you, writes the spec, checks it, settles what the project already answers and asks you the rest |
+| `tuskfish check 001` | For a spec that you edited by hand: the same check, without the first interview |
 | `tuskfish approve 001` | Approves the spec, and later the sites to research, the plan or a sensitive file |
 | `tuskfish run 001` | Goes on until the pull request, or until it needs you |
 | `tuskfish run -step 001` | The same, but after each step it shows what was done, where to read it and what comes next, and waits for you. `approve -step` approves and goes on in this mode. A task that was already done does not pause: its notice comes with the next screen |

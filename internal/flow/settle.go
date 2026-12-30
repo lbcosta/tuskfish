@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/lbcosta/tuskfish/internal/agent"
+	"github.com/lbcosta/tuskfish/internal/feature"
 	"github.com/lbcosta/tuskfish/internal/spec"
 	"github.com/lbcosta/tuskfish/internal/workspace"
 )
@@ -206,6 +207,10 @@ func (f *Flow) writeSwaps(round *settlingRound, points []openPoint, before, afte
 		round.applied, round.closed = nil, nil
 		return nil
 	}
+	// What the maintainer read last has to be kept before it changes.
+	if err := f.ensureRead(); err != nil {
+		return err
+	}
 	for name, text := range after {
 		if text == before[name] {
 			continue
@@ -231,6 +236,9 @@ func (f *Flow) keepSettled(round settlingRound) error {
 		} else {
 			r.Blockers = slices.DeleteFunc(r.Blockers, same)
 		}
+	}
+	for _, s := range round.applied {
+		f.Feature.Swaps = append(f.Feature.Swaps, feature.Swap{File: f.specName(s.File), Old: s.Old, New: s.New, Source: s.Source, Why: s.Why})
 	}
 	if err := f.Feature.Save(); err != nil {
 		return err

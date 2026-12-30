@@ -48,7 +48,7 @@ func TestInterviewCostIsRecorded(t *testing.T) {
 	i, f := leaving(t)
 	converse(t, f, "a.jsonl", "r1", "claude-opus-5-6")
 	converse(t, f, "b.jsonl", "r2", "claude-opus-5-6")
-	if err := i.Spec(t.Context(), f); err == nil {
+	if err := i.Spec(t.Context(), f, ""); err == nil {
 		t.Fatal("the error of the interview was lost")
 	}
 	// Each call: 1000x4 + 100x20, per million.
@@ -63,7 +63,7 @@ func TestInterviewCostIsRecorded(t *testing.T) {
 	other.ApprovedSpec = "abc"
 	must(t, other.Save())
 	converse(t, f, "c.jsonl", "r3", "claude-opus-5-6")
-	_ = i.Spec(t.Context(), f)
+	_ = i.Spec(t.Context(), f, "")
 	lines := strings.Split(strings.TrimSpace(sessions(t, f)), "\n")
 	if !strings.Contains(lines[len(lines)-1], `"cost_usd":0.006`) || math.Abs(f.ChatUSD-0.018) > 1e-9 || f.ApprovedSpec != "abc" {
 		t.Error(lines[len(lines)-1], f.ChatUSD, f.ApprovedSpec)
@@ -73,7 +73,7 @@ func TestInterviewCostIsRecorded(t *testing.T) {
 func TestInterviewWithAnUnknownPriceRecordsTheProblem(t *testing.T) {
 	i, f := leaving(t)
 	converse(t, f, "a.jsonl", "r1", "claude-new")
-	_ = i.Spec(t.Context(), f)
+	_ = i.Spec(t.Context(), f, "")
 	if got := sessions(t, f); !strings.Contains(got, "not in the price table") || strings.Contains(got, "cost_usd") || f.ChatUSD != 0 {
 		t.Error(got, f.ChatUSD)
 	}

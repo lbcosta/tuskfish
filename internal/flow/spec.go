@@ -35,33 +35,6 @@ type specGap struct {
 	Settled    string `json:"settled" doc:"ID of the settled point that this gap repeats, such as GAP-01. Usually empty."`
 }
 
-// Check reviews the spec: first by script, then by a reviewer that never saw
-// the interview. skipReview is for the features drawn to go without it.
-func (f *Flow) Check(ctx context.Context, skipReview bool) error {
-	s, hash, err := f.spec()
-	if err != nil {
-		return err
-	}
-	if hash == f.Feature.ApprovedSpec {
-		f.say("%s", f.style().Green("✓ Spec "+f.Feature.ID+" is already approved."))
-		f.showNext("  " + f.command("run"))
-		return nil
-	}
-	if err := f.checkSpec(s, hash); err != nil {
-		return err
-	}
-	if _, err := f.technicalNotes(); err != nil {
-		return err
-	}
-	if err := f.contests(ctx); err != nil {
-		return err
-	}
-	if err := f.review(ctx, hash, skipReview); err != nil {
-		return err
-	}
-	return f.reviewed(len(s.Criteria))
-}
-
 func (f *Flow) review(ctx context.Context, hash string, skip bool) error {
 	r := f.Feature.SpecReview
 	switch {
@@ -108,7 +81,7 @@ func (f *Flow) outOfRounds(hash string) {
 		last = *r
 		last.Skipped = false
 	}
-	last.Hash = hash
+	last.Hash, last.Stale = hash, true
 	f.Feature.SpecReview = &last
 }
 
@@ -143,12 +116,13 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 	defer remove()
 	settled, known := f.settled(dir)
 	f.say("The Spec Reviewer is reading the spec, without having seen the interview...")
-	request := "Review the spec in " + f.Feature.Spec() + ".\n\n" + prompt("blocking.md") + "\n\n" + prompt("constraints.md") + "\n\n" + prompt("notes.md") + known
+	request := "Review the spec in " + f.Feature.Spec() + ".\n\n" + prompt("blocking.md") + "\n\n" + prompt("constraints.md") + "\n\n" + prompt("notes.md") + known + f.decisions()
 	got, _, err := agent.Ask[specGaps](ctx, f.Agents, f.session("spec-reviewer", "spec-reviewer", dir, request))
 	if err != nil {
 		return err
 	}
 	r := sorted(dir, got.Notes)
+	r.Recommended, r.Optional = f.dropDecided(r.Recommended), f.dropDecided(r.Optional)
 	r.Hash = hash
 	r.Changes, r.StaysOut, r.HardestCase = strings.TrimSpace(got.Changes), strings.TrimSpace(got.StaysOut), strings.TrimSpace(got.HardestCase)
 	for _, b := range got.Blockers {
@@ -160,6 +134,7 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 		r.Blockers = append(r.Blockers, fmt.Sprintf("GAP-%02d (%s): %s Suggestion: %s", f.Feature.Gaps, b.Criterion, oneLine(b.Problem), oneLine(b.Suggestion)))
 	}
 	f.Feature.SpecReview = &r
+	f.Feature.SettledHash = "" // the points of a new reading were not looked at yet
 	f.Feature.SpecRounds++
 	f.say("") // the result stands apart from the progress
 	return f.Feature.Record("spec-review", r)
@@ -167,7 +142,7 @@ func (f *Flow) reviewSpec(ctx context.Context, hash string) error {
 
 // reviewed shows the review, leaves it where the interview can read it, and
 // says what comes next.
-func (f *Flow) reviewed(criteria int) error {
+func (f *Flow) reviewed(criteria int, asked bool) error {
 	r := f.Feature.SpecReview
 	if err := f.Feature.Save(); err != nil {
 		return err
@@ -176,7 +151,9 @@ func (f *Flow) reviewed(criteria int) error {
 		return err
 	}
 	blocked := len(r.Blockers) > 0 && f.Feature.SpecRounds < f.Config.Goldfish.MaxRounds
-	f.showReview(*r, criteria, blocked)
+	if err := f.showReview(*r, criteria, blocked, asked); err != nil {
+		return err
+	}
 	if blocked {
 		return shown(f.stop("chat", "The Spec Reviewer found %d gap(s):\n- %s\nThe interview will receive this list.", len(r.Blockers), strings.Join(r.Blockers, "\n- ")))
 	}
@@ -199,7 +176,10 @@ func (f *Flow) writeReview(r feature.Review) error {
 		understood = "Nobody read the spec."
 	}
 	text := "# Spec review\n\n## What the reader understood\n\n" + understood + "\n\n## Gaps\n\n" + bullets(r.Blockers) + "\n## " + feature.Recommended + "\n\n" + bullets(r.Recommended) + "\n## " + feature.Optional + "\n\n" + bullets(r.Optional)
-	return workspace.Write(ReviewDir(f.Feature), "spec.md", text)
+	if err := workspace.Write(ReviewDir(f.Feature), "spec.md", text); err != nil {
+		return err
+	}
+	return f.writeQuestions()
 }
 
 func bullets(lines []string) string {
@@ -235,9 +215,7 @@ func (f *Flow) Approve(ctx context.Context) error {
 		confirm = f.Ask.Sure
 		question = fmt.Sprintf("The Spec Reviewer recommends %d change(s) in the spec.\nDo you approve it as it is?", len(r.Recommended))
 	}
-	f.show("Feature %s: %s, with %d criteria.", f.Feature.ID, s.Title, len(s.Criteria))
-	f.say("%s\n", f.path(f.Feature.Spec()))
-	if err := f.sayGlossary(ctx); err != nil {
+	if err := f.showToApprove(ctx, s); err != nil {
 		return err
 	}
 	yes, err := confirm(question)
@@ -272,6 +250,17 @@ func (f *Flow) approveNext(ctx context.Context) error {
 	return f.approvePlan(ctx)
 }
 
+// showToApprove shows what changed since the last reading and then what is
+// being approved.
+func (f *Flow) showToApprove(ctx context.Context, s spec.Spec) error {
+	if err := f.showUnread(); err != nil {
+		return err
+	}
+	f.show("Feature %s: %s, with %d criteria.", f.Feature.ID, s.Title, len(s.Criteria))
+	f.say("%s\n", f.path(f.Feature.Spec()))
+	return f.sayGlossary(ctx)
+}
+
 func (f *Flow) sayGlossary(ctx context.Context) error {
 	changed, err := f.changed(ctx, glossary)
 	if changed {
@@ -301,6 +290,10 @@ func (f *Flow) specApproved(ctx context.Context, hash string) error {
 		return err
 	}
 	f.Feature.ApprovedSpec, f.Feature.SpecRounds, f.Feature.AnalysisRounds, f.Feature.Lookups = hash, 0, 0, nil
+	f.Feature.Swaps, f.Feature.Questions, f.Feature.SettledHash = nil, nil, ""
+	if err := f.keepRead(); err != nil {
+		return err
+	}
 	if err := f.Feature.Record("approval", map[string]any{"what": "spec", "hash": hash, "again": again, "open_blockers": len(f.Feature.SpecReview.Blockers)}); err != nil {
 		return err
 	}

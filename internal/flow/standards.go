@@ -17,6 +17,7 @@ const (
 	standardsStage = "standards"
 	maxPoints      = 5
 	projectRule    = "Project rule"
+	droppedPoints  = "A script dropped" // how the line about them begins
 )
 
 type standards struct {
@@ -59,7 +60,7 @@ func (f *Flow) standards(ctx context.Context, in *inspection) (*failure, error) 
 		return nil, nil
 	}
 	request := fmt.Sprintf("Read the change of feature %s, in %s. The spec is in %s. These files changed:\n%s",
-		f.Feature.ID, f.changePath(), f.Feature.Spec(), bullets(changed))
+		f.Feature.ID, f.changePath(), f.Feature.Spec(), bullets(changed)) + f.decisions()
 	got, _, err := agent.Ask[standards](ctx, f.Agents, f.session("standards-reviewer", "standards-reviewer", dir, request))
 	if invalid, ok := errors.AsType[agent.InvalidError](err); ok {
 		in.skipped = invalid.Error()
@@ -72,7 +73,7 @@ func (f *Flow) standards(ctx context.Context, in *inspection) (*failure, error) 
 	if err != nil {
 		return nil, err
 	}
-	in.notes = keepPoints(dir, changed, got.Points)
+	in.notes = f.dropDecided(keepPoints(dir, changed, got.Points))
 	return nil, nil
 }
 
@@ -113,7 +114,7 @@ func keepPoints(dir string, changed []string, points []point) []string {
 		}
 	}
 	if dropped > 0 {
-		out = append(out, fmt.Sprintf("A script dropped %d other point(s), because the words they quote were not found.", dropped))
+		out = append(out, fmt.Sprintf(droppedPoints+" %d other point(s), because the words they quote were not found.", dropped))
 	}
 	return out
 }

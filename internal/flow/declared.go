@@ -36,7 +36,8 @@ func (f *Flow) declared() []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, d := range f.Feature.Declared {
-		if key := sameWords(d.Text); !seen[key] {
+		c, _ := f.choice(d.Text) // a picked one is done, not open
+		if key := sameWords(d.Text); !seen[key] && !c.Picked {
 			seen[key] = true
 			who := d.From
 			if d.Task != "" {

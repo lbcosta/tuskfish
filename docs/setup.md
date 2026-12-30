@@ -30,6 +30,7 @@ When tuskfish changes, run `tuskfish upgrade` in the project. It changes only th
 | `tuskfish approve 001` | Approves the spec, and later the sites to research, the plan or a sensitive file |
 | `tuskfish run 001` | Goes on until the pull request, or until it needs you |
 | `tuskfish run -step 001` | The same, but after each step it shows what was done, where to read it and what comes next, and waits for you. `approve -step` approves and goes on in this mode. A task that was already done does not pause: its notice comes with the next screen |
+| `tuskfish notes 001` | Shows the notes that did not block, none marked. The marked ones become one task, and Verify runs again; the others do not come back |
 | `tuskfish status 001` | Shows where the feature is and why it stopped |
 
 The screens of `check`, `status` and `doctor` begin with the result and end with what to do next. Text is broken between words at 90 columns; only a path or an address alone in its line goes past that.
@@ -65,6 +66,8 @@ What a reviewer finds has one of three levels:
 | Optional | Wording, organization, or a case too rare to matter | Nothing. You can leave it |
 
 The definition that the reviewers receive is in `templates/prompts/notes.md`.
+
+The notes of the Code Reviewer, the points of the Standards Reviewer and what an agent left open can become work, whatever their level. `run -step` offers them when Verify ends, and `tuskfish notes 001` at any time after the plan. Space marks, Enter confirms, and Esc or q leaves without deciding. Outside a terminal you type their numbers. In the background nothing asks, and the pull request says how to choose.
 
 Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "no" where a "yes" ignores a warning, gives a permission or deletes something. What was typed before the question appeared is discarded.
 

@@ -54,6 +54,21 @@ func (c *CLI) status(ctx context.Context, args []string) error {
 	return c.withFlow(ctx, id, func(f *flow.Flow) error { return f.Status(ctx) })
 }
 
+// notes asks which notes of the reviewers become work, and does the work.
+func (c *CLI) notes(ctx context.Context, args []string) error {
+	id, err := one(args, "notes")
+	if err != nil {
+		return err
+	}
+	return c.withFlow(ctx, id, func(f *flow.Flow) error {
+		tasks := len(f.Feature.Tasks)
+		if err := f.PickNotes(ctx); err != nil || len(f.Feature.Tasks) == tasks {
+			return err
+		}
+		return c.lead(ctx, f)
+	})
+}
+
 // run leads the feature on. When it stops, the reason stays in the feature and
 // the maintainer gets a notice.
 func (c *CLI) run(ctx context.Context, args []string) error {

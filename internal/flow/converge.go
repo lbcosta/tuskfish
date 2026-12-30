@@ -46,7 +46,7 @@ func (f *Flow) converge(ctx context.Context, in *inspection) (*failure, error) {
 	}
 	defer remove()
 	request := fmt.Sprintf("Compare the code with the spec of feature %s, in %s. The test function of a gap is named like %sGap, with the number of its criterion.\n\n%s",
-		f.Feature.ID, f.Feature.Folder(), testName(f.Feature.ID, "AC-01"), prompt("blocking.md")+"\n\n"+prompt("notes.md")) + f.hints()
+		f.Feature.ID, f.Feature.Folder(), testName(f.Feature.ID, "AC-01"), prompt("blocking.md")+"\n\n"+prompt("notes.md")) + f.hints() + f.decisions()
 	got, _, err := agent.Ask[divergence](ctx, f.Agents, f.session("code-reviewer", "code-reviewer", dir, request))
 	if err != nil {
 		return nil, err
@@ -55,7 +55,9 @@ func (f *Flow) converge(ctx context.Context, in *inspection) (*failure, error) {
 	for _, u := range got.Unasked {
 		in.notes = append(in.notes, u.note(dir, f.Feature.Spec()))
 	}
-	return f.confirmAll(ctx, in, got.Gaps, func(words string) bool { return quoted(dir, f.Feature.Spec(), words) })
+	bad, err := f.confirmAll(ctx, in, got.Gaps, func(words string) bool { return quoted(dir, f.Feature.Spec(), words) })
+	in.notes = f.dropDecided(in.notes)
+	return bad, err
 }
 
 // note tells the maintainer, who decides whether to keep it. It never stops the

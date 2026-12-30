@@ -90,7 +90,7 @@ func (f *Flow) stages() []stage {
 		{"dependencies", "a script looks for known vulnerabilities in the packages.", f.dependencies},
 		{"security", "a script looks for insecure code (Semgrep).", f.security},
 		{"mutation", "", skip("comes in the 2nd delivery of tuskfish")},
-		{"convergence", "the Code Reviewer compares the code with the spec, without having seen the work.", f.converge},
+		{convergenceStage, "the Code Reviewer compares the code with the spec, without having seen the work.", f.converge},
 		{standardsStage, "the Standards Reviewer reads the change against the project's standards. It only leaves notes for the pull request.", f.standards},
 		{"security review", "", skip("does not exist yet in this version of tuskfish")},
 		{"measurement", "a script lists the criteria that a test cannot prove, such as response time.", f.measured},
@@ -132,6 +132,9 @@ func (f *Flow) verify(ctx context.Context) error {
 	}
 	f.Feature.Verified, f.Feature.VerifyLoops = f.Feature.Head, 0
 	if err := f.Feature.Save(); err != nil {
+		return err
+	}
+	if err := f.notesAtTheEnd(ctx); err != nil {
 		return err
 	}
 	return f.pauseStage(ctx, nil)
@@ -199,8 +202,7 @@ func (f *Flow) fix(ctx context.Context, name string, bad failure) error {
 			t.Seam = row.Seam
 		}
 	}
-	tasks := append(slices.Clone(f.Feature.Tasks), t)
-	files := map[string]string{f.Feature.Folder() + "/tasks.md": plan.RenderTasks(tasks)}
+	files := map[string]string{}
 	message := "docs: add task " + t.ID + " from Verify"
 	for name, text := range bad.files {
 		files[name], message = text, "test: show the gap that "+t.ID+" must close"
@@ -208,15 +210,26 @@ func (f *Flow) fix(ctx context.Context, name string, bad failure) error {
 	if bad.red != "" {
 		files[f.redLog(t.ID)] = redText(bad.red)
 	}
-	if err := f.commitTree(ctx, "HEAD", message, files); err != nil {
+	if err := f.addTask(ctx, t, message, files); err != nil {
 		return err
 	}
-	f.Feature.Tasks = tasks
 	f.Feature.VerifyLoops++
 	if err := f.Feature.Save(); err != nil {
 		return err
 	}
 	return or(f.pause(ctx, "Verify, "+name+": failed.\n"+bad.goal, f.next(t.Seam)), errAgain)
+}
+
+// addTask commits one more task for the Builder, with the files that go with
+// it. The caller saves the state.
+func (f *Flow) addTask(ctx context.Context, t plan.Task, message string, files map[string]string) error {
+	tasks := append(slices.Clone(f.Feature.Tasks), t)
+	files[f.Feature.Folder()+"/tasks.md"] = plan.RenderTasks(tasks)
+	if err := f.commitTree(ctx, "HEAD", message, files); err != nil {
+		return err
+	}
+	f.Feature.Tasks = tasks
+	return nil
 }
 
 func skip(why string) func(context.Context, *inspection) (*failure, error) {

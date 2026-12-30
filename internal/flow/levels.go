@@ -20,12 +20,15 @@ func (n note) broken(dir string) bool {
 	return quoted(dir, "constitution.md", n.Rule) || quoted(dir, "AGENTS.md", n.Rule)
 }
 
+// leftAsIs separates a note from what happens if nobody acts on it.
+const leftAsIs = " If left as is: "
+
 // sorted splits the notes by level. A rule of the project is never optional,
 // whatever level the reader gave.
 func sorted(dir string, notes []note) feature.Review {
 	var r feature.Review
 	for _, n := range notes {
-		text := n.Text + " If left as is: " + n.IfLeftAsIs
+		text := oneLine(n.Text) + leftAsIs + oneLine(n.IfLeftAsIs)
 		broken := n.broken(dir)
 		if broken {
 			text += fmt.Sprintf(" The project's rule: %q", oneLine(n.Rule))

@@ -21,6 +21,7 @@ import (
 	"github.com/lbcosta/tuskfish/internal/gitx"
 	"github.com/lbcosta/tuskfish/internal/login"
 	"github.com/lbcosta/tuskfish/internal/sandbox"
+	"github.com/lbcosta/tuskfish/internal/screen"
 )
 
 // Line is one thing checked.
@@ -40,22 +41,46 @@ type Doctor struct {
 // ErrFailed means at least one check failed. The details were printed.
 var ErrFailed = errors.New("the environment is not ready. Fix what shows as FAILED")
 
-// Run prints every check and fails if any did.
-func (d Doctor) Run(ctx context.Context) error {
-	ok := true
-	show := func(lines []Line) {
-		for _, l := range lines {
-			word := "PASSED"
-			if !l.OK {
-				word, ok = "FAILED", false
+// report writes the screen of the checks, what failed first, and says whether
+// all passed.
+func report(out io.Writer, lines []Line) bool {
+	style := screen.Of(out)
+	blocks := map[bool][]string{}
+	for _, l := range lines {
+		word, paint := "PASSED", style.Green
+		if !l.OK {
+			word, paint = "FAILED", style.Red
+		}
+		parts := strings.Split(word+"  "+l.Text, "\n")
+		for i := range parts {
+			if i > 0 {
+				parts[i] = "        " + parts[i]
 			}
-			_, _ = fmt.Fprintf(d.Out, "%s  %s\n", word, strings.ReplaceAll(l.Text, "\n", "\n        "))
+			parts[i] = screen.Wrap(parts[i], "        ", style.Width)
+		}
+		parts[0] = paint(word) + strings.TrimPrefix(parts[0], word)
+		blocks[l.OK] = append(blocks[l.OK], strings.Join(parts, "\n")+"\n")
+	}
+	failed := len(blocks[false])
+	for _, ok := range []bool{false, true} {
+		if len(blocks[ok]) > 0 {
+			_, _ = fmt.Fprintf(out, "%s\n", strings.Join(blocks[ok], ""))
 		}
 	}
-	show(d.project(ctx))
-	show(d.machine(ctx))
-	show(d.models(ctx))
-	if !ok {
+	switch failed {
+	case 0:
+		_, _ = fmt.Fprintln(out, style.Green("Ready."))
+	case 1:
+		_, _ = fmt.Fprintln(out, style.Red("1 thing to fix, listed at the top."))
+	default:
+		_, _ = fmt.Fprintln(out, style.Red(fmt.Sprintf("%d things to fix, listed at the top.", failed)))
+	}
+	return failed == 0
+}
+
+// Run prints every check and fails if any did.
+func (d Doctor) Run(ctx context.Context) error {
+	if !report(d.Out, slices.Concat(d.project(ctx), d.machine(ctx), d.models(ctx))) {
 		return ErrFailed
 	}
 	return nil

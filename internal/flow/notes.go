@@ -78,7 +78,7 @@ func (f *Flow) dropNotes(ctx context.Context) error {
 
 func (f *Flow) sayRefusedNotes() {
 	if list := f.Feature.Plan.RefusedNotes(); len(list) > 0 {
-		f.say("\nThe Planner did not follow %d of your technical notes:\n%s", len(list), bullets(list))
+		f.show("\nThe Planner did not follow %d of your technical notes:\n%s", len(list), bullets(list))
 	}
 }
 

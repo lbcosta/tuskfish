@@ -96,7 +96,7 @@ func (c *CLI) init(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	c.say("\nLeft for you:\n1. Read %s and choose the models of the reviewers\n2. Run: tuskfish chat constitution\n3. Run: tuskfish doctor\n4. Push everything to main\n", config.File)
+	c.say("\nNext\n  1. Read %s and choose the models of the reviewers\n  2. Run: tuskfish chat constitution\n  3. Run: tuskfish doctor\n  4. Push everything to main\n", config.File)
 	return nil
 }
 

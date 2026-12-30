@@ -69,11 +69,11 @@ func (f *Flow) approveSites(ctx context.Context, open []plan.Site) error {
 	if err != nil {
 		return err
 	}
-	f.say("The Planner wants to research for feature %s:\n%s", f.Feature.ID, bullets(f.questions()))
-	f.say("A site you allow goes to %s and is not asked again.\n", sites.File)
+	f.show("The Planner wants to research for feature %s:\n%s", f.Feature.ID, bullets(f.questions()))
+	f.show("\nA site you allow goes to %s and is not asked again.\n", sites.File)
 	var yes, no []string
 	for _, s := range open {
-		f.say("%s: %s", s.Host, oneLine(s.Why))
+		f.show("%s: %s", s.Host, oneLine(s.Why))
 		ok, err := f.Ask.Sure("Allow https://" + s.Host + "?")
 		if err != nil {
 			return err

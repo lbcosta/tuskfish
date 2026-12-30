@@ -19,11 +19,11 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 		return nil
 	}
 	f.tellReady()
-	f.say("\n=== %s", strings.TrimSpace(done))
+	f.show("\n=== %s", strings.TrimSpace(done))
 	for _, name := range files {
 		f.say("%s", f.path(name)) // alone in its line: a link cut in two does not open
 	}
-	f.say("Next: %s", next)
+	f.show("\nNext: %s", next)
 	return f.wait(ctx, "")
 }
 

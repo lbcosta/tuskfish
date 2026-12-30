@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
@@ -16,17 +17,26 @@ import (
 	"github.com/lbcosta/tuskfish/internal/screen"
 )
 
+// report writes why a command ended without finishing.
+func report(w io.Writer, err error) {
+	word := "ERROR"
+	if stop, ok := errors.AsType[flow.Stop](err); ok {
+		word = "STOPPED"
+		if stop.Shown {
+			_, _ = fmt.Fprintln(w, word)
+			return
+		}
+	}
+	_, _ = fmt.Fprintf(w, "%s: %v\n", word, err)
+}
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	out := screen.Links(os.Stdout)
 	c := cli.CLI{Ask: ask.New(os.Stdin, out), Out: out, Docker: sandbox.Docker{Log: os.Stdout}}
 	if err := c.Run(ctx, os.Args[1:]); err != nil {
-		word := "ERROR"
-		if _, ok := errors.AsType[flow.Stop](err); ok {
-			word = "STOPPED"
-		}
-		_, _ = fmt.Fprintf(screen.Links(os.Stderr), "%s: %v\n", word, err)
+		report(screen.Links(os.Stderr), err)
 		stop()
 		os.Exit(1)
 	}

@@ -52,6 +52,26 @@ type Review struct {
 	// Understanding is the same in one block, in reviews recorded before the
 	// three parts.
 	Understanding string `json:"understanding,omitempty"`
+	// Stale means that the text changed after the reading and nobody reads it
+	// again: what is open is the maintainer's to decide.
+	Stale bool `json:"stale,omitempty"`
+}
+
+// Swap is a change of words that tuskfish made in the spec without the
+// maintainer, and the file that answers for it.
+type Swap struct {
+	File   string `json:"file"`
+	Old    string `json:"old"`
+	New    string `json:"new"`
+	Source string `json:"source"`
+	Why    string `json:"why"`
+}
+
+// Question is what only the maintainer can answer in the next interview.
+type Question struct {
+	Point string `json:"point"`
+	Text  string `json:"text"`
+	About string `json:"about,omitempty"` // the gap or note of the review, when it is one
 }
 
 // Settled is a gap that the maintainer agreed is not one, and the proof.
@@ -80,6 +100,11 @@ type State struct {
 	ApprovedSpec string    `json:"approved_spec,omitempty"` // hash
 	Gaps         int       `json:"gaps,omitempty"`          // how many gaps the reader reported so far
 	Settled      []Settled `json:"settled,omitempty"`
+
+	SkipReview  bool       `json:"skip_review,omitempty"`  // the draw turned off the Spec Reviewer
+	Swaps       []Swap     `json:"swaps,omitempty"`        // made without the maintainer, not approved yet
+	Questions   []Question `json:"questions,omitempty"`    // they wait for the interview
+	SettledHash string     `json:"settled_hash,omitempty"` // text that was already settled
 
 	Plan         *plan.Plan    `json:"plan,omitempty"`
 	PlanSpec     string        `json:"plan_spec,omitempty"` // hash of the spec it came from

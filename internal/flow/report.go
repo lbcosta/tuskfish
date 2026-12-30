@@ -47,7 +47,7 @@ func count(n int, one, many string) string {
 
 // showReview is the screen of check: the result, what the Spec Reviewer
 // understood and noticed, and what to do next.
-func (f *Flow) showReview(r feature.Review, criteria int, blocked bool) {
+func (f *Flow) showReview(r feature.Review, criteria int, blocked, asked bool) error {
 	f.showResult(r, criteria, blocked)
 	if !r.Skipped && f.Feature.SpecRounds >= f.Config.Goldfish.MaxRounds {
 		f.show("\nThe Spec Reviewer already read this spec %d times, the limit in workflow.yaml. It will not be called again: the decision is yours.", f.Feature.SpecRounds)
@@ -55,17 +55,25 @@ func (f *Flow) showReview(r feature.Review, criteria int, blocked bool) {
 	f.showUnderstanding(r)
 	f.showNotes(feature.Recommended, r.Recommended)
 	f.showNotes(feature.Optional, r.Optional)
-	if blocked {
-		f.showNext("  tuskfish chat " + f.Feature.ID)
-		return
+	if err := f.showChanges(); err != nil {
+		return err
 	}
 	id := f.Feature.ID
+	switch {
+	case blocked && asked:
+		f.showNext("  tuskfish chat "+id, "  Approve: tuskfish approve "+id)
+		return nil
+	case blocked:
+		f.showNext("  tuskfish chat " + id)
+		return nil
+	}
 	f.showNext(
 		screen.Beside("  Read the spec:   ", f.path(f.Feature.Spec()), f.style().Width),
 		"  Something wrong: tuskfish chat "+id,
 		"  Approve:         tuskfish approve "+id,
 		"  Approve and confirm each step: tuskfish approve -step "+id,
 	)
+	return nil
 }
 
 func (f *Flow) showResult(r feature.Review, criteria int, blocked bool) {

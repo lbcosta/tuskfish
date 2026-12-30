@@ -11,7 +11,7 @@ metadata:
 ---
 Interview the maintainer and write the spec of one feature in `$ARGUMENTS/spec.md`. Talk with the maintainer in Brazilian Portuguese, in plain words. Write the spec in English, in plain words too, and keep the texts of the application's screens in Brazilian Portuguese, between quotes, exactly as the user will see them. You can write only inside `$ARGUMENTS` and in `GLOSSARY.md`; the rest of the project is read-only.
 
-If `$ARGUMENTS/spec.md` exists, continue from it. If `/review/spec.md` exists, an independent reader went through the spec: see "Answer the reader" first.
+If `$ARGUMENTS/spec.md` exists, continue from it. If `/review/spec.md` or `/review/questions.md` exists, an independent reader went through the spec: see "Answer the reader" first.
 
 ## Interview
 
@@ -89,6 +89,8 @@ _Avoid_: Cost, spending
 
 `/review/spec.md` says what an independent reader understood from the spec, and the gaps they found. They never saw this conversation.
 
+If `/review/questions.md` exists, ask the maintainer only what is there, one point at a time, with the options and the one you recommend. What the project already answered was settled without you: do not open it again. Change the spec with each answer, even when the answer is to leave it as it is and say so in the text. A gap in the list may still be contested as below. Then go to "End".
+
 First compare what they understood with what the maintainer wants. A wrong understanding is a defect of the text, even without a gap: fix the text. Then give each gap one answer:
 
 - **Fix:** the gap is real. Settle it with the maintainer if it needs a decision, and change the spec.
@@ -98,7 +100,7 @@ First compare what they understood with what the maintainer wants. A wrong under
   - GAP-01: AGENTS.md: "Every refusal answers 422"
   ```
 
-  The reader had `constitution.md`, `AGENTS.md`, `GLOSSARY.md`, the spec and the code. "It was intentional" is not proof. If the reader misunderstood the text, do not contest: fix it. You wrote the spec, and wanting to defend it is not a reason. The maintainer confirms each contest in `tuskfish check`, and a confirmed one does not come back.
+  The reader had `constitution.md`, `AGENTS.md`, `GLOSSARY.md`, the spec and the code. "It was intentional" is not proof. If the reader misunderstood the text, do not contest: fix it. You wrote the spec, and wanting to defend it is not a reason. The maintainer confirms each contest when the check runs, and a confirmed one does not come back.
 - **Ask:** you cannot tell, or the proof is something the reader could not see. Take it to the maintainer.
 
 The review may also have notes, which block nothing. Settle the ones under "Recommended" in the same way as a gap, without contesting. Leave the ones under "Optional" alone, unless the maintainer asks.
@@ -109,4 +111,4 @@ If the feature changes a process or the states of an entity, write the expected 
 
 ## End
 
-Show a short summary in Brazilian Portuguese: the goal, the criteria, what stays out, the technical notes and the new terms. After the maintainer confirms, tell them to leave with `/exit` and run `tuskfish check {{.ID}}`.
+Show a short summary in Brazilian Portuguese: the goal, the criteria, what stays out, the technical notes and the new terms. After the maintainer confirms, tell them to leave with `/exit`: the check of feature {{.ID}} runs by itself.

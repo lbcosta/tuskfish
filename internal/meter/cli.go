@@ -320,7 +320,7 @@ func (c *CLI) start(ctx context.Context, args []string) error {
 	}
 	c.say("Version %s of feature %s opened.\n", v.flow, v.feature)
 	if v.flow == Tuskfish && f.Reading != nil && !*f.Reading {
-		c.say("The draw turned off the Spec Reviewer for this feature. When you check it, use: tuskfish check -skip-review\n")
+		c.say("The draw turned off the Spec Reviewer for this feature. Start it with: tuskfish chat -meter %s -skip-review\n", v.feature)
 	}
 	if f.Flows[other(v.flow)] != nil {
 		c.say("This is the second version: do not show the agent the code, the spec, the plan or the PR of the first one.\n")

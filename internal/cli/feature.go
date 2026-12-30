@@ -66,38 +66,75 @@ func (c *CLI) project(ctx context.Context) (gitx.Repo, feature.Store, error) {
 	return repo, s, err
 }
 
-func (c *CLI) chat(ctx context.Context, args []string) error {
+// chatArgs is what comes after `tuskfish chat`.
+type chatArgs struct {
+	id, meter string
+	skip      bool // the draw turned off the Spec Reviewer
+}
+
+func parseChat(args []string) (chatArgs, error) {
 	fs := flag.NewFlagSet("chat", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	meter := fs.String("meter", "", "")
+	skip := fs.Bool("skip-review", false, "")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 1 {
-		return errors.New("use: tuskfish chat, tuskfish chat 001 or tuskfish chat constitution")
+		return chatArgs{}, errors.New("use: tuskfish chat, tuskfish chat 001 or tuskfish chat constitution")
+	}
+	a := chatArgs{id: fs.Arg(0), meter: *meter, skip: *skip}
+	if a.skip && (a.meter == "" || a.id != "") {
+		return chatArgs{}, errors.New("-skip-review comes with -meter, when the feature starts: tuskfish chat -meter 07 -skip-review")
+	}
+	return a, nil
+}
+
+func (c *CLI) chat(ctx context.Context, args []string) error {
+	a, err := parseChat(args)
+	if err != nil {
+		return err
 	}
 	repo, store, err := c.project(ctx)
 	if err != nil {
 		return err
 	}
-	if fs.Arg(0) == "constitution" {
+	if a.id == "constitution" {
 		return c.constitution(ctx, repo, flow.Draft{Dir: filepath.Join(store.Dir, "constitution")})
 	}
-	f, err := c.pick(ctx, store, fs.Arg(0), *meter)
+	f, err := c.pick(ctx, store, a.id, a.meter)
 	if err != nil {
 		return err
 	}
-	return c.recording(f.Dir, c.line, func() error { return c.talk(ctx, repo, f) })
+	if a.skip {
+		f.SkipReview = true
+		if err := f.Save(); err != nil {
+			return err
+		}
+	}
+	return c.recording(f.Dir, c.line, func() error { return c.talk(ctx, repo, store, f) })
 }
 
-// talk opens the interview of a feature and says what comes after it.
-func (c *CLI) talk(ctx context.Context, repo gitx.Repo, f *feature.Feature) error {
+// talk opens the interview of a feature and then checks the spec.
+func (c *CLI) talk(ctx context.Context, repo gitx.Repo, store feature.Store, f *feature.Feature) error {
 	i, err := c.interview(ctx, repo.Dir, f.Tree, f.ID, f.Meter)
 	if err != nil {
 		return err
 	}
-	if err := i.Spec(ctx, f); err != nil {
+	say := ""
+	if len(f.Questions) > 0 {
+		say = flow.ReopenText
+	}
+	if err := i.Spec(ctx, f, say); err != nil {
 		return err
 	}
-	c.say("\nWhen the spec is ready: tuskfish check %s\nTo go back to the interview: tuskfish chat %s\n", f.ID, f.ID)
-	return nil
+	release, err := store.Lock()
+	if err != nil {
+		return fmt.Errorf("%w. Then run: tuskfish check %s", err, f.ID)
+	}
+	defer release()
+	now, err := store.Open(f.ID)
+	if err != nil {
+		return err
+	}
+	return c.work(ctx, repo, store, now, func(w *flow.Flow) error { return w.AfterInterview(ctx, say != "") })
 }
 
 // pick opens a feature by number, or starts one when there is no number.
@@ -297,8 +334,15 @@ func (c *CLI) flow(ctx context.Context, repo gitx.Repo, store feature.Store, f *
 	if err != nil {
 		return nil, err
 	}
+	reopen := func(ctx context.Context, say string) error {
+		i, err := c.interview(ctx, repo.Dir, f.Tree, f.ID, f.Meter)
+		if err != nil {
+			return err
+		}
+		return i.Spec(ctx, f, say)
+	}
 	return &flow.Flow{
-		Feature: f, Config: cfg, Ask: c.Ask, Out: c.Out, Version: version(),
+		Feature: f, Config: cfg, Ask: c.Ask, Out: c.Out, Version: version(), Reopen: reopen,
 		GitHub: github.Client{Token: token, Owner: owner, Name: name},
 		Checks: checks.Checker{Containers: c.Docker, Modules: checks.ModulesDir(dirs.Cache, filepath.Base(store.Dir))},
 		Agents: &agent.Runner{

@@ -40,3 +40,12 @@ func TestUnknownCommand(t *testing.T) {
 		t.Error("an unknown command must fail")
 	}
 }
+
+func TestSkippingTheReviewNeedsAMeasuredFeature(t *testing.T) {
+	c := &CLI{Out: &bytes.Buffer{}}
+	for _, args := range [][]string{{"chat", "-skip-review"}, {"chat", "-meter", "07", "-skip-review", "001"}} {
+		if err := c.Run(t.Context(), args); err == nil || !strings.Contains(err.Error(), "-skip-review comes with -meter") {
+			t.Error(args, err)
+		}
+	}
+}

@@ -35,7 +35,7 @@ func proofOf(point, old, text string) settlement {
 }
 
 func answering(s ...settlement) settlements {
-	return settlements{Settled: s, Ask: []ownerQuestion{}}
+	return settlements{Settled: append([]settlement{}, s...), Ask: []ownerQuestion{}}
 }
 
 const (
@@ -170,21 +170,20 @@ func TestAnInvalidAnswerSettlesNothing(t *testing.T) {
 	}
 }
 
-// wantRecord looks for one line of the ledger of that kind with those words.
+// wantRecord looks for the last line of the ledger of that kind with those words.
 func (b *bench) wantRecord(kind string, words ...string) {
 	b.t.Helper()
 	ledger, err := workspace.Read(b.Feature.Dir, "ledger.jsonl")
 	must(b.t, err)
+	last := ""
 	for line := range strings.Lines(ledger) {
-		if !strings.Contains(line, `"kind":"`+kind+`"`) {
-			continue
+		if strings.Contains(line, `"kind":"`+kind+`"`) {
+			last = line
 		}
-		for _, w := range words {
-			if !strings.Contains(line, w) {
-				b.t.Errorf("the record %s lacks %s: %s", kind, w, line)
-			}
-		}
-		return
 	}
-	b.t.Error("no record of kind", kind)
+	for _, w := range words {
+		if !strings.Contains(last, w) {
+			b.t.Errorf("the record %s lacks %s: %s", kind, w, last)
+		}
+	}
 }

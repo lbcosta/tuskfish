@@ -39,6 +39,7 @@ const usageText = `tuskfish: takes a feature from the request to the pull reques
   tuskfish approve 001         approves the spec, the sites to research or the plan, and goes on
   tuskfish run 001             takes the feature to the PR, or resumes where it stopped
   tuskfish run -step 001       the same, but waits for you after each step (also: approve -step)
+  tuskfish notes 001          lets you pick which notes of the reviewers become work
   tuskfish status 001          shows where the feature is and why it stopped
 
   tuskfish ci                  repeats on GitHub the checks that use no AI
@@ -61,7 +62,7 @@ type command func(*CLI, context.Context, []string) error
 var commands = map[string]command{
 	"init": (*CLI).init, "upgrade": (*CLI).upgrade, "login": (*CLI).login, "doctor": (*CLI).doctor,
 	"chat": (*CLI).chat, "check": (*CLI).check, "approve": (*CLI).approve, "run": (*CLI).run,
-	"status": (*CLI).status, "ci": (*CLI).ci,
+	"notes": (*CLI).notes, "status": (*CLI).status, "ci": (*CLI).ci,
 }
 
 // recording runs do while what it shows, and why it ended, are kept in dir.

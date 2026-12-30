@@ -26,11 +26,16 @@ func (b *bench) hub(dir string) {
 		var fields map[string]string
 		_ = json.Unmarshal(body, &fields)
 		*b.calls = append(*b.calls, r.Method+" "+r.URL.Path+"\n"+fields["title"]+"\n"+fields["body"]+fields["description"])
-		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/pulls") {
+		opened := r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/pulls") || b.sent("POST /repos/someone/app/pulls") != ""
+		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/pulls") && !opened {
 			_, _ = w.Write([]byte("[]"))
 			return
 		}
-		_, _ = w.Write([]byte(`{"number":5,"html_url":"https://hub/5","state":"open"}`))
+		one := `{"number":5,"html_url":"https://hub/5","state":"open"}`
+		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/pulls") {
+			one = "[" + one + "]"
+		}
+		_, _ = w.Write([]byte(one))
 	}))
 	b.t.Cleanup(s.Close)
 	b.GitHub = github.Client{Token: "x", Owner: "someone", Name: "app", API: s.URL, Remote: dir}

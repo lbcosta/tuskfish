@@ -114,6 +114,8 @@ type State struct {
 
 	Declared []Declared `json:"declared,omitempty"` // what the agents found or left open
 
+	Choices []Choice `json:"choices,omitempty"` // notes the maintainer decided about
+
 	Shipped string `json:"shipped,omitempty"` // commit sent and sealed
 	Stopped string `json:"stopped,omitempty"` // why the last run ended early
 	PR      int    `json:"pr,omitempty"`
@@ -133,6 +135,13 @@ type Declared struct {
 	From string `json:"from"`           // the agent's name on the screen
 	Task string `json:"task,omitempty"` // empty for what the plan declared
 	Text string `json:"text"`
+}
+
+// Choice is one note that the maintainer turned into work or refused.
+type Choice struct {
+	From   string `json:"from"`
+	Text   string `json:"text"`
+	Picked bool   `json:"picked"`
 }
 
 // Stage is one step of Verify and what it found.

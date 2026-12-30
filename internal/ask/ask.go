@@ -18,6 +18,8 @@ type Terminal struct {
 	file *os.File // the input, when it is a file
 	// Heard, when set, receives each answer as it was typed.
 	Heard func(answer string)
+	// Done, when it closes, makes an open list give the terminal back.
+	Done <-chan struct{}
 }
 
 // New returns a Terminal.

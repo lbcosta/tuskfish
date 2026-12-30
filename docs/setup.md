@@ -68,6 +68,8 @@ Questions end in `[Y/n]` or `[y/N]`, and Enter picks the capital letter. It is "
 
 While something runs, `docker ps --filter name=tuskfish --format "table {{.Names}}\t{{.Status}}"` shows who is working: `tuskfish-interview-...`, `tuskfish-planner-...`, `tuskfish-checks-...`. `tuskfish-proxy` stays: it is the network filter that every agent goes through.
 
+What tuskfish shows about a feature and what you answer are also kept, each line with its time, in `~/.local/state/tuskfish/<owner>-<name>/<feature>/screen.log`. The file never goes to the repository, and you can delete it without breaking anything. The conversation of the constitution, once approved, is kept in `constitution-conversations/`, beside the features.
+
 `run` can be repeated: it continues from the last finished step. If you stop in the middle of Verify, Verify starts again.
 
 Three files grow with the project, and no agent that writes code can change them:

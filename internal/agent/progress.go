@@ -114,6 +114,7 @@ func (w *watcher) think(thought string) {
 		_, _ = fmt.Fprintf(w.out, "%s%s\n", bubbleStart, thought)
 		return
 	}
+	screen.Note(w.out, bubbleStart+thought) // whole, and once: the bubble is redrawn
 	w.erase()
 	w.draw(w.bubble(s))
 }
@@ -131,15 +132,16 @@ func (w *watcher) clock() string {
 // margin is what comes before the text of an action.
 func (w *watcher) margin() string { return "  " + w.clock() + "   " }
 
+// draw writes what a later line may erase, so it is not recorded.
 func (w *watcher) draw(lines []string) {
-	_, _ = fmt.Fprintf(w.out, "%s\n", strings.Join(lines, "\n"))
+	_, _ = fmt.Fprintf(screen.Passing(w.out), "%s\n", strings.Join(lines, "\n"))
 	w.below = len(lines)
 }
 
 // erase takes away the lines at the bottom, moving the cursor up to them.
 func (w *watcher) erase() {
 	if w.below > 0 {
-		_, _ = fmt.Fprintf(w.out, "\x1b[%dA\r\x1b[J", w.below)
+		_, _ = fmt.Fprintf(screen.Passing(w.out), "\x1b[%dA\r\x1b[J", w.below)
 		w.below = 0
 	}
 }
@@ -217,6 +219,7 @@ func (w *watcher) still() {
 		_, _ = fmt.Fprintln(w.out, text)
 		return
 	}
+	screen.Note(w.out, text)
 	lines := fit(text, strings.Repeat(" ", len(w.margin())), s.Width)
 	lines[0] = strings.Replace(lines[0], w.clock(), s.Dim(w.clock()), 1)
 	w.draw(lines)

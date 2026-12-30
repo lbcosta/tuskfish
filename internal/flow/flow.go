@@ -47,6 +47,18 @@ func (s Stop) Error() string {
 	return s.Reason + "\nTo go on: " + s.Next
 }
 
+// Closing is the last line of a command that ended without finishing.
+func Closing(err error) string {
+	word := "ERROR"
+	if stop, ok := errors.AsType[Stop](err); ok {
+		word = "STOPPED"
+		if stop.Shown {
+			return word
+		}
+	}
+	return word + ": " + err.Error()
+}
+
 func (f *Flow) say(format string, args ...any) { _, _ = fmt.Fprintf(f.Out, format+"\n", args...) }
 
 func (f *Flow) stop(next, format string, args ...any) error {

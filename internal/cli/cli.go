@@ -8,14 +8,19 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/lbcosta/tuskfish/internal/ask"
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/doctor"
+	"github.com/lbcosta/tuskfish/internal/flow"
 	"github.com/lbcosta/tuskfish/internal/gitx"
 	"github.com/lbcosta/tuskfish/internal/login"
 	"github.com/lbcosta/tuskfish/internal/sandbox"
 	"github.com/lbcosta/tuskfish/internal/scaffold"
+	"github.com/lbcosta/tuskfish/internal/screen"
 )
 
 const usageText = `tuskfish: takes a feature from the request to the pull request.
@@ -48,6 +53,7 @@ type CLI struct {
 	Ask    *ask.Terminal
 	Out    io.Writer
 	Docker sandbox.Docker
+	line   string // the command as typed, for the transcript
 }
 
 type command func(*CLI, context.Context, []string) error
@@ -56,6 +62,45 @@ var commands = map[string]command{
 	"init": (*CLI).init, "upgrade": (*CLI).upgrade, "login": (*CLI).login, "doctor": (*CLI).doctor,
 	"chat": (*CLI).chat, "check": (*CLI).check, "approve": (*CLI).approve, "run": (*CLI).run,
 	"status": (*CLI).status, "ci": (*CLI).ci,
+}
+
+// recording runs do while what it shows, and why it ended, are kept in dir.
+func (c *CLI) recording(dir, heading string, do func() error) error {
+	end := c.record(dir, heading)
+	defer end()
+	err := do()
+	if err != nil {
+		screen.Note(c.Out, flow.Closing(err))
+	}
+	return err
+}
+
+// record keeps in dir/screen.log what the command shows and what the
+// maintainer answers, until end is called. The file never leaves this
+// computer.
+func (c *CLI) record(dir, heading string) (end func()) {
+	file, err := os.OpenFile(filepath.Join(dir, "screen.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		c.say("WARNING: the screen is not being recorded: %v\n", err)
+		return func() {}
+	}
+	out := c.Out
+	kept := screen.Record(out, file, time.Now)
+	if heading != "" {
+		screen.Note(kept, heading)
+	}
+	c.Out = kept
+	restore := func() { c.Out = out }
+	if a := c.Ask; a != nil {
+		asked := a.Out
+		a.Out, a.Heard = kept, func(answer string) { screen.Note(kept, "> "+answer) }
+		restore = func() { c.Out, a.Out, a.Heard = out, asked, nil }
+	}
+	return func() {
+		screen.Flush(kept)
+		restore()
+		_ = file.Close()
+	}
 }
 
 // Run runs one command.
@@ -68,6 +113,7 @@ func (c *CLI) Run(ctx context.Context, args []string) error {
 		c.say("%s\n", version())
 		return nil
 	}
+	c.line = "$ tuskfish " + strings.Join(args, " ")
 	run, ok := commands[args[0]]
 	if !ok {
 		return fmt.Errorf("unknown command %q\n\n%s", args[0], usageText)
@@ -198,5 +244,8 @@ func (c *CLI) secret(question string) (string, error) {
 	if stty("-echo") == nil {
 		defer func() { _ = stty("echo") }()
 	}
+	heard := c.Ask.Heard
+	c.Ask.Heard = nil // a secret goes to no transcript
+	defer func() { c.Ask.Heard = heard }()
 	return c.Ask.Text(question)
 }

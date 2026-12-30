@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/lbcosta/tuskfish/internal/agent"
 	"github.com/lbcosta/tuskfish/internal/checks"
@@ -83,6 +84,11 @@ func (c *CLI) chat(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	return c.recording(f.Dir, c.line, func() error { return c.talk(ctx, repo, f) })
+}
+
+// talk opens the interview of a feature and says what comes after it.
+func (c *CLI) talk(ctx context.Context, repo gitx.Repo, f *feature.Feature) error {
 	i, err := c.interview(ctx, repo.Dir, f.Tree, f.ID, f.Meter)
 	if err != nil {
 		return err
@@ -204,6 +210,10 @@ func (c *CLI) settle(dir string, d flow.Draft, changed []string) error {
 	if err := c.keep(dir, texts); err != nil {
 		return err
 	}
+	// The draft is in the state folder of the project, and so is what stays of it.
+	if err := d.Keep(filepath.Dir(d.Dir), time.Now()); err != nil {
+		return fmt.Errorf("the text is saved, but the conversation could not be copied from %s: %w", d.Dir, err)
+	}
 	return d.Discard()
 }
 
@@ -247,6 +257,11 @@ func (c *CLI) withFlow(ctx context.Context, id string, do func(*flow.Flow) error
 	if err != nil {
 		return err
 	}
+	return c.recording(f.Dir, c.line, func() error { return c.work(ctx, repo, store, f, do) })
+}
+
+// work does the command on a feature that is open and recorded.
+func (c *CLI) work(ctx context.Context, repo gitx.Repo, store feature.Store, f *feature.Feature, do func(*flow.Flow) error) error {
 	cfg, err := settings(repo.Dir, f.Tree, f.ID)
 	if err != nil {
 		return err
@@ -330,7 +345,7 @@ func (c *CLI) approve(ctx context.Context, args []string) error {
 	if err != nil || step {
 		return err
 	}
-	return c.background(id, log)
+	return c.recording(filepath.Dir(log), "", func() error { return c.background(id, log) })
 }
 
 // background starts the run in a process of its own, which goes on after this

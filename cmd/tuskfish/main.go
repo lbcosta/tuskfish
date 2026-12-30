@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,15 +18,7 @@ import (
 
 // report writes why a command ended without finishing.
 func report(w io.Writer, err error) {
-	word := "ERROR"
-	if stop, ok := errors.AsType[flow.Stop](err); ok {
-		word = "STOPPED"
-		if stop.Shown {
-			_, _ = fmt.Fprintln(w, word)
-			return
-		}
-	}
-	_, _ = fmt.Fprintf(w, "%s: %v\n", word, err)
+	_, _ = fmt.Fprintln(w, flow.Closing(err))
 }
 
 func main() {

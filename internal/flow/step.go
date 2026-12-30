@@ -8,7 +8,7 @@ import (
 
 	"github.com/lbcosta/tuskfish/internal/ask"
 	"github.com/lbcosta/tuskfish/internal/feature"
-	"github.com/lbcosta/tuskfish/internal/plan"
+	"github.com/lbcosta/tuskfish/internal/screen"
 )
 
 // pause is the step by step mode: it shows what was just done and what comes
@@ -18,12 +18,26 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 	if !f.Step {
 		return nil
 	}
+	f.tellReady()
 	f.say("\n=== %s", strings.TrimSpace(done))
 	for _, name := range files {
 		f.say("%s", f.path(name)) // alone in its line: a link cut in two does not open
 	}
 	f.say("Next: %s", next)
-	yes, err := f.goOn(ctx)
+	return f.wait(ctx, "")
+}
+
+// tellReady shows the tasks that needed no work since the last pause.
+func (f *Flow) tellReady() {
+	for _, line := range f.ready {
+		f.say("\n%s", line)
+	}
+	f.ready = nil
+}
+
+// wait asks whether to go on, after a screen of the step by step mode.
+func (f *Flow) wait(ctx context.Context, indent string) error {
+	yes, err := f.goOn(ctx, indent+f.style().Yellow("Go on?"))
 	if err != nil && !errors.Is(err, ask.ErrClosed) {
 		return err
 	}
@@ -34,14 +48,14 @@ func (f *Flow) pause(ctx context.Context, done, next string, files ...string) er
 }
 
 // goOn asks, but does not hold a run that was interrupted.
-func (f *Flow) goOn(ctx context.Context) (bool, error) {
+func (f *Flow) goOn(ctx context.Context, question string) (bool, error) {
 	type answer struct {
 		yes bool
 		err error
 	}
 	got := make(chan answer, 1)
 	go func() {
-		yes, err := f.Ask.Yes("Go on?")
+		yes, err := f.Ask.Yes(question)
 		got <- answer{yes, err}
 	}()
 	select {
@@ -72,18 +86,11 @@ func (f *Flow) next(seam string) string {
 	case !s.AnalysisOK:
 		return "the Plan Reviewer, which saw none of the work, checks whether the spec, the plan, the tasks and the tests agree."
 	case task != nil:
-		return "the Builder writes the code of " + taskName(*task) + ". Scripts run the tests after each attempt."
+		return "the Builder writes the code of " + task.ID + " (" + f.taskSubject(*task) + "). Scripts run the tests after each attempt."
 	case s.Verified != s.Head:
 		return "Verify, from the cheapest check to the most expensive. First, " + f.stages()[0].what
 	}
 	return "the branch goes to GitHub with the agents' account, and the pull request opens."
-}
-
-func taskName(t plan.Task) string {
-	if len(t.Covers) == 0 {
-		return t.ID
-	}
-	return fmt.Sprintf("%s (%s)", t.ID, strings.Join(t.Covers, ", "))
 }
 
 // pauseStart comes before anything runs, unless there is nothing to run or the
@@ -120,20 +127,19 @@ func (f *Flow) pauseRefused(ctx context.Context, who string, attempt, limit int,
 	if attempt >= limit {
 		next = "that was the last attempt of this session."
 	}
-	return f.pause(ctx, fmt.Sprintf("A script refused attempt %d of %d of the %s:\n%s", attempt, limit, who, bullets(problems)),
-		next+" If you stop here, this step starts again later.")
+	style := f.style()
+	head := style.Red(fmt.Sprintf("A script refused attempt %d of %d of the %s:", attempt, limit, who))
+	return f.pause(ctx, head+"\n"+wrapped(bullets(problems), style.Width), next+" If you stop here, this step starts again later.")
 }
 
-func (f *Flow) pauseTask(ctx context.Context, t plan.Task, skipped bool) error {
-	change, err := f.change(ctx)
-	if err != nil {
-		return err
+// wrapped breaks each line of a text between words, keeping its indent.
+func wrapped(text string, width int) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		indent := line[:len(line)-len(strings.TrimLeft(line, " "))]
+		lines[i] = screen.Wrap(line, indent+"  ", width)
 	}
-	done := taskName(t) + " is ready, with its tests passing." + change
-	if skipped {
-		done = taskName(t) + " needed no work: the code of an earlier task already passes its tests."
-	}
-	return f.pause(ctx, done, f.next(t.Seam))
+	return strings.Join(lines, "\n")
 }
 
 // pauseStage shows the result of a check that passed. left are the checks that

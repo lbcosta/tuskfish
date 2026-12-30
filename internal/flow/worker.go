@@ -17,6 +17,7 @@ type worker struct {
 	readOnly   []string
 	resume     string  // conversation to continue; empty starts a new one
 	spent      float64 // cost that the conversation has reported
+	seconds    int     // that its sessions took
 	remove     func()
 }
 
@@ -60,6 +61,7 @@ func askWorker[T any](ctx context.Context, f *Flow, w *worker, whole, news strin
 	s.Tools = []string{"Bash", "Read", "Edit", "Write", "Glob", "Grep"}
 	s.Mounts = []sandbox.Mount{f.Checks.ModulesMount()}
 	v, out, err := agent.Once[T](ctx, f.Agents, s)
+	w.seconds += out.Seconds
 	var invalid agent.InvalidError
 	if errors.As(err, &invalid) {
 		w.resume, w.spent = "", 0

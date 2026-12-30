@@ -79,3 +79,33 @@ func TestNotes(t *testing.T) {
 		t.Error("a loose line and a repeated ID must be refused:", p)
 	}
 }
+
+func TestCriterionTitle(t *testing.T) {
+	text := strings.Replace(good, "- AC-01 (US-01, functional): Shows", "- AC-01 (US-01, functional): **Undo the last deletion** Shows", 1)
+	c := Parse(text).Criteria[0]
+	if c.Title != "Undo the last deletion" || !strings.HasPrefix(c.Text, `Shows "Salvar"`) || c.Full() != "**Undo the last deletion** "+c.Text {
+		t.Errorf("%+v", c)
+	}
+	before := Parse(good).Criteria[0]
+	if before.Title != "" || before.Text != c.Text || before.Full() != before.Text {
+		t.Errorf("%+v", before)
+	}
+}
+
+func TestTitleDoesNotChangeTheCheck(t *testing.T) {
+	for _, change := range []string{"(US-01, functional)", "(US-09, functional)"} {
+		plain := strings.Replace(good, "(US-01, functional)", change, 1)
+		titled := strings.Replace(plain, ": Shows", ": **Save** Shows", 1)
+		if a, b := Parse(plain).Problems(9), Parse(titled).Problems(9); !slices.Equal(a, b) {
+			t.Errorf("%q and %q", a, b)
+		}
+	}
+}
+
+func TestLongTitle(t *testing.T) {
+	text := strings.Replace(strings.Replace(good, "AC-01", "AC-04", 1), ": Shows", ": **"+strings.Repeat("é", 75)+"** Shows", 1)
+	want := []string{"AC-04 has a title of 75 letters, and the limit is 60"}
+	if got := Parse(text).Problems(9); !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+}

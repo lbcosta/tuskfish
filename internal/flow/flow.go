@@ -31,8 +31,9 @@ type Flow struct {
 	GitHub  github.Client
 	Ask     *ask.Terminal
 	Out     io.Writer
-	Version string // of tuskfish, for the telemetry
-	Step    bool   // wait for the maintainer after each step
+	Version string   // of tuskfish, for the telemetry
+	Step    bool     // wait for the maintainer after each step
+	ready   []string // tasks that needed no work, not told yet
 }
 
 // Stop is a pause that waits for the maintainer. It is not a defect.

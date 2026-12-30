@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // Steps that can measure a criterion that is not functional.
@@ -17,8 +18,20 @@ type Criterion struct {
 	Stories    []string
 	Functional bool
 	Step       string // who measures it, when not functional
+	Title      string // short, in bold, at the start of the text; may be empty
 	Text       string
 }
+
+// Full is the criterion as the spec writes it, title and text.
+func (c Criterion) Full() string {
+	if c.Title == "" {
+		return c.Text
+	}
+	return "**" + c.Title + "** " + c.Text
+}
+
+// longestTitle is how many letters the title of a criterion may have.
+const longestTitle = 60
 
 // Spec is a parsed spec.md.
 type Spec struct {
@@ -33,6 +46,7 @@ var (
 	item     = regexp.MustCompile(`^[-*] \**((US|CON|AC)-\d+)\**(.*)$`)
 	criteria = regexp.MustCompile(`^\s*\(([^)]*)\)\**\s*:\**\s*(.*)$`)
 	storyID  = regexp.MustCompile(`^US-\d+$`)
+	titled   = regexp.MustCompile(`^\*\*([^*]+)\*\*\s*`)
 )
 
 // Parse reads a spec. Lines it cannot understand become problems, not panics.
@@ -63,7 +77,18 @@ func Parse(text string) Spec {
 		}
 		s.header(line)
 	}
+	for i := range s.Criteria {
+		s.Criteria[i].split()
+	}
 	return s
+}
+
+// split takes the title out of the text.
+func (c *Criterion) split() {
+	text := strings.TrimSpace(c.Text)
+	if m := titled.FindStringSubmatch(text); m != nil {
+		c.Title, c.Text = strings.TrimSpace(m[1]), text[len(m[0]):]
+	}
 }
 
 func (s *Spec) header(line string) {
@@ -155,6 +180,9 @@ func (s Spec) repeated() []string {
 func (s Spec) links() []string {
 	var p []string
 	for _, c := range s.Criteria {
+		if n := utf8.RuneCountInString(c.Title); n > longestTitle {
+			p = append(p, fmt.Sprintf("%s has a title of %d letters, and the limit is %d", c.ID, n, longestTitle))
+		}
 		if c.Text == "" {
 			p = append(p, c.ID+" is empty")
 		}

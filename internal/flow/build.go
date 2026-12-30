@@ -58,19 +58,35 @@ func (f *Flow) build(ctx context.Context) error {
 		skipped := f.green(*t, now)
 		if skipped {
 			// The code of an earlier task or plan already meets these criteria.
-			err = or(f.Feature.Record("build-skipped", map[string]any{"task": t.ID}), f.done(*t))
+			err = f.skip(*t)
 		} else {
-			now, err = f.buildTask(ctx, s, *t, now, c)
-		}
-		if err == nil {
-			err = f.pauseTask(ctx, *t, skipped)
+			now, err = f.runTask(ctx, s, *t, now, c)
 		}
 		if err != nil {
 			return err
 		}
 	}
-	f.say("Every task is ready, with its tests passing.")
+	f.say("\nEvery task is ready, with its tests passing.")
 	return nil
+}
+
+// skip takes a task that was already done. It does not pause: the next pause
+// tells about it.
+func (f *Flow) skip(t plan.Task) error {
+	if f.Step {
+		f.ready = append(f.ready, t.ID+" needed no work: the code of an earlier task already passes its tests.")
+	}
+	return or(f.Feature.Record("build-skipped", map[string]any{"task": t.ID}), f.done(t))
+}
+
+// runTask builds one task and shows how it ended.
+func (f *Flow) runTask(ctx context.Context, s spec.Spec, t plan.Task, before checks.Results, c *crew) (checks.Results, error) {
+	f.say("\n%s", f.taskHeader(t))
+	now, seconds, err := f.buildTask(ctx, s, t, before, c)
+	if err != nil {
+		return now, err
+	}
+	return now, f.finishTask(ctx, t, seconds)
 }
 
 // nextTask picks a task whose dependencies are committed, of the same seam if
@@ -117,29 +133,32 @@ func (f *Flow) done(t plan.Task) error {
 	return f.Feature.Save()
 }
 
-func (f *Flow) buildTask(ctx context.Context, s spec.Spec, t plan.Task, before checks.Results, c *crew) (checks.Results, error) {
+func (f *Flow) buildTask(ctx context.Context, s spec.Spec, t plan.Task, before checks.Results, c *crew) (checks.Results, int, error) {
+	seconds := 0 // of every session of this task
 	notes, err := f.notes(t)
 	if err != nil {
-		return before, err
+		return before, seconds, err
 	}
 	limit := f.Config.Builder
 	for n := 1; n <= limit.MaxSessions; n++ {
 		if err := f.staff(ctx, c, t); err != nil {
-			return before, err
+			return before, seconds, err
 		}
-		f.say("%s: Builder session %d of %d...", t.ID, n, limit.MaxSessions)
+		f.say("\n  Builder, session %d of %d", n, limit.MaxSessions)
+		was := c.seconds
 		now, tried, err := f.attempts(ctx, s, t, before, c, notes)
+		seconds += c.seconds - was
 		if err != nil || tried == "" {
 			c.tasks++
-			return now, err
+			return now, seconds, err
 		}
 		c.leave()
 		notes += fmt.Sprintf("## Session that did not finish\n\n%s\n", tried)
 		if err := workspace.Write(f.Feature.Dir, notesFile(t), notes); err != nil {
-			return before, err
+			return before, seconds, err
 		}
 	}
-	return before, f.stop("run", "The Builder got stuck on %s after %d sessions. What it tried: file://%s", t.ID, limit.MaxSessions, filepath.Join(f.Feature.Dir, notesFile(t)))
+	return before, seconds, f.stop("run", "The Builder got stuck on %s after %d sessions. What it tried: file://%s", t.ID, limit.MaxSessions, filepath.Join(f.Feature.Dir, notesFile(t)))
 }
 
 // staff keeps the current session for a task of the same seam, up to the limit
@@ -193,7 +212,7 @@ func (f *Flow) attempts(ctx context.Context, s spec.Spec, t plan.Task, before ch
 		if len(problems) == 0 {
 			return v.results, "", f.commitTask(ctx, t, got, v, notes)
 		}
-		f.say("%s: attempt %d refused, with %d problem(s).", t.ID, n, len(problems))
+		f.say("\n  %s", f.style().Red(fmt.Sprintf("%s: attempt %d refused, with %d problem(s).", t.ID, n, len(problems))))
 		if err := f.pauseRefused(ctx, "Builder", n, f.Config.Builder.MaxAttempts, problems); err != nil {
 			return before, "", err
 		}
@@ -216,7 +235,7 @@ func (f *Flow) taskRequest(s spec.Spec, t plan.Task, now checks.Results, notes s
 	}
 	for _, c := range s.Criteria {
 		if slices.Contains(t.Covers, c.ID) {
-			_, _ = fmt.Fprintf(&b, "\n%s: %s\n", c.ID, c.Text)
+			_, _ = fmt.Fprintf(&b, "\n%s: %s\n", c.ID, c.Full())
 		}
 	}
 	f.testsOfTask(&b, t, now)
@@ -370,6 +389,5 @@ func (f *Flow) commitTask(ctx context.Context, t plan.Task, got built, v verdict
 	if err := f.commitTree(ctx, v.tree, subject(t, got.Subject), files); err != nil {
 		return err
 	}
-	f.say("%s is ready.", t.ID)
 	return f.done(t)
 }

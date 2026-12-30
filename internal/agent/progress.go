@@ -28,6 +28,7 @@ type act struct {
 	text    string
 	thought bool
 	whole   bool // it names a file, which is never cut
+	command bool // two with the same words are two actions
 }
 
 // watcher tells, one line for each action, what the agent is doing. It reads
@@ -84,8 +85,8 @@ func (w *watcher) tell(a act) {
 		w.think(a.text)
 		return
 	}
-	// Two commands with the same words are two actions. The rest repeats itself.
-	if a.text == w.said && !strings.HasPrefix(a.text, "runs") {
+	// The program of the reviewers repeats what it is doing.
+	if a.text == w.said && !a.command {
 		return
 	}
 	w.said, w.mind, w.last = a.text, 0, time.Now()
@@ -307,9 +308,9 @@ func claudeActs(line []byte) []act {
 
 func command(description string) act {
 	if d := plain(description); d != "" {
-		return act{text: "runs: " + d}
+		return act{text: d, command: true}
 	}
-	return act{text: "runs a command"}
+	return act{text: "runs a command", command: true}
 }
 
 func action(tool, what string) act {

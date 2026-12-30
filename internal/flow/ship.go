@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -197,6 +198,7 @@ func (f *Flow) criteriaTable(s spec.Spec, r checks.Results, before map[string]bo
 	proven := f.criteriaTests(r)
 	for _, c := range s.Criteria {
 		first, _, _ := strings.Cut(c.Text, "\n")
+		first = cmp.Or(c.Title, first)
 		what := c.ID + ": " + first
 		if !c.Functional {
 			_, _ = fmt.Fprintf(&b, "| %s | Verify, %s step | | see below |\n", cell(what), c.Step)

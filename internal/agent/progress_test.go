@@ -31,7 +31,7 @@ func TestProgress(t *testing.T) {
 		_, _ = w.Write([]byte(`{"type":"system","subtype":"thinking_tokens","estimated_tokens":900}` + "\n"))
 		time.Sleep(quiet)
 		w.stop()
-		want := "  ╰ thinking: The file has no IDs. I will add them.\n     0s   reads app.go\n     0s   runs: run [2Jthe tests\n    30s   still working. The last thing seen: runs: run [2Jthe tests\n   1m0s   still thinking, about 900 tokens so far. The last thing seen: runs: run [2Jthe tests\n"
+		want := "  ╰ thinking: The file has no IDs. I will add them.\n     0s   reads app.go\n     0s   run [2Jthe tests\n    30s   still working. The last thing seen: run [2Jthe tests\n   1m0s   still thinking, about 900 tokens so far. The last thing seen: run [2Jthe tests\n"
 		if out.String() != want {
 			t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 		}
@@ -107,7 +107,7 @@ func TestCommandsShowTheirDescription(t *testing.T) {
 	w := watch(&out, claudeActs)
 	_, _ = w.Write([]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"rm -rf secret","description":"runs the tests"}}]}}` + "\n"))
 	w.stop()
-	if got := out.String(); got != "     0s   runs: runs the tests\n" {
+	if got := out.String(); got != "     0s   runs the tests\n" {
 		t.Errorf("%q", got)
 	}
 }

@@ -37,6 +37,7 @@ func (f *Flow) Run(ctx context.Context) error {
 	for {
 		err := f.steps(ctx)
 		if !errors.Is(err, errAgain) {
+			f.tellReady() // when nothing paused after the task, it is not lost
 			return err
 		}
 	}

@@ -318,7 +318,7 @@ func (f *Flow) measured(_ context.Context, in *inspection) (*failure, error) {
 	for _, c := range in.spec.Criteria {
 		if c.Step == "measurement" {
 			in.skipped = "this version of tuskfish does not measure by itself"
-			in.notes = append(in.notes, c.ID+" was not measured: "+c.Text)
+			in.notes = append(in.notes, c.ID+" was not measured: "+c.Full())
 		}
 	}
 	return nil, nil

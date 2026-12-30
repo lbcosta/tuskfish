@@ -19,6 +19,9 @@ func (b *bench) pauses() []string {
 		if title, ok := strings.CutPrefix(line, "=== "); ok && !strings.HasPrefix(title, "RUN") {
 			out = append(out, strings.TrimSpace(title))
 		}
+		if task, ok := strings.CutPrefix(line, "  ✓ "); ok && b.Step { // the pause of a task
+			out = append(out, strings.TrimSpace(task))
+		}
 	}
 	return out
 }
@@ -38,7 +41,7 @@ func TestOneStepAtATime(t *testing.T) {
 	must(t, b.Run(t.Context()))
 	b.wantPauses(
 		"Feature 001, one step at a time.", "The plan is ready, with 1 task(s)", "The acceptance tests are ready",
-		"The Plan Reviewer found nothing that blocks", "T-01 (AC-01, AC-02) is ready", "Verify, tests: passed", "Verify, static: passed",
+		"The Plan Reviewer found nothing that blocks", "Ready in 0s, tests passing", "Verify, tests: passed", "Verify, static: passed",
 		"Verify, dependencies: passed", "Verify, security: passed", "Verify, convergence: passed", "Verify, standards: passed",
 		"Verify, measurement did not run",
 	)

@@ -49,12 +49,13 @@ For the user: one line without jargon with what changes for whoever uses it. It 
 
 ## Acceptance criteria
 
-- AC-01 (US-01, functional): ...
-- AC-02 (US-01, non-functional: security): ...
+- AC-01 (US-01, functional): **Short title** ...
+- AC-02 (US-01, non-functional: security): **Short title** ...
 ```
 
 - At most {{.MaxCriteria}} criteria. If it needs more, propose splitting the feature in two.
 - "Out of scope" is mandatory. If nothing was left out, ask the maintainer to confirm it and write "Nothing was left out."
+- Each criterion starts with a title in bold, in English, up to 60 letters: what the user can do, without IDs.
 - A functional criterion becomes an automated test. State the starting data, the action and the exact result: texts, numbers, status codes.
 - Each constraint about what the application does is exercised by at least one criterion. Tests come only from the criteria: a promise without one is never tested. Near the limit of criteria, add the case to one that exists.
 - A refusal says the exact message and that nothing changed.

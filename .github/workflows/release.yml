@@ -1,0 +1,32 @@
+# Publishes the program of each commit of main, for the CI of the projects to
+# download it instead of compiling it.
+name: release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  program:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: false
+      - name: build
+        run: |
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/tuskfish" ./cmd/tuskfish
+          cd "$RUNNER_TEMP" && sha256sum tuskfish > tuskfish.sha256
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="build-${GITHUB_SHA:0:12}"
+          gh release create "$tag" "$RUNNER_TEMP/tuskfish" "$RUNNER_TEMP/tuskfish.sha256" \
+            --target "$GITHUB_SHA" --title "$tag" --notes "The program of commit $GITHUB_SHA."

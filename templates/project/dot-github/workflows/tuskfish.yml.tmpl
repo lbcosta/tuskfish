@@ -20,6 +20,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{"{{"}} github.event.pull_request.head.sha {{"}}"}}
+{{- if .SHA256}}
+      # A fixed program, checked by its SHA-256: a new tuskfish enters by a pull request that changes these lines.
+      - run: |
+          curl -sSfL -o "$RUNNER_TEMP/tuskfish" https://github.com/lbcosta/tuskfish/releases/download/build-{{.Version}}/tuskfish
+          echo "{{.SHA256}}  $RUNNER_TEMP/tuskfish" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/tuskfish"
+          "$RUNNER_TEMP/tuskfish" ci
+{{- else}}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27"
@@ -27,3 +35,4 @@ jobs:
       # A fixed version: a new tuskfish enters by a pull request that changes this line.
       - run: go install github.com/lbcosta/tuskfish/cmd/tuskfish@{{.Version}}
       - run: tuskfish ci
+{{- end}}

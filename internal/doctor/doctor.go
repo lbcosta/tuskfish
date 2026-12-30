@@ -115,17 +115,30 @@ func (d Doctor) project(ctx context.Context) []Line {
 	return append(lines, d.github(ctx, c.Maintainer)...)
 }
 
-// CIPinned fails unless the project's workflow installs one exact tuskfish.
+// CIPinned fails unless the project's workflow runs one exact tuskfish: a
+// commit that it installs, or a published program that it checks.
 func CIPinned(root string) error {
 	b, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "tuskfish.yml"))
 	if err != nil {
 		return errors.New(".github/workflows/tuskfish.yml is missing. Run: tuskfish init")
 	}
-	if !regexp.MustCompile(`tuskfish/cmd/tuskfish@[0-9a-f]{12,40}\s`).Match(b) {
+	if published.Match(b) {
+		if !checked.Match(b) {
+			return help(errors.New(".github/workflows/tuskfish.yml downloads tuskfish without checking its SHA-256"), "Put the line back: tuskfish upgrade")
+		}
+		return nil
+	}
+	if !installed.Match(b) {
 		return help(errors.New(".github/workflows/tuskfish.yml needs the number of a tuskfish commit after the @"), "Copy the number of the newest one from https://github.com/lbcosta/tuskfish/commits/main")
 	}
 	return nil
 }
+
+var (
+	installed = regexp.MustCompile(`tuskfish/cmd/tuskfish@[0-9a-f]{12,40}\s`)
+	published = regexp.MustCompile(`tuskfish/releases/download/`)
+	checked   = regexp.MustCompile(`tuskfish/releases/download/build-[0-9a-f]{12}/tuskfish\n\s*echo "[0-9a-f]{64}  \$RUNNER_TEMP/tuskfish" \| sha256sum -c\n`)
+)
 
 func (d Doctor) github(ctx context.Context, maintainer string) []Line {
 	owner, name, err := d.Repo.GitHub(ctx)

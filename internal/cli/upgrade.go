@@ -28,6 +28,9 @@ func (c *CLI) upgradeTo(ctx context.Context, repo gitx.Repo, version string) err
 		return err
 	}
 	v := scaffold.Values{Maintainer: owner, Version: version}
+	if v.SHA256, err = c.checksum(ctx, version); err != nil {
+		return err
+	}
 	changes, err := upgradeFiles(repo.Dir, v)
 	for _, line := range changes {
 		c.say("%s\n", line)

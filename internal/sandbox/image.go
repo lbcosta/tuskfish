@@ -23,17 +23,18 @@ const (
 	squid   = "proxy"
 )
 
-// Image returns the tag of an image, building it when this version of its
-// files was never built. The tag is the hash of the files, so changing them
+// Image returns the tag of an image, getting it when this version of its files
+// is not on this computer. The tag is the hash of the files, so changing them
 // can never leave an old image in use.
 func (d Docker) Image(ctx context.Context, name string) (string, error) {
-	files, err := buildContext(name)
+	files, tag, err := image(name)
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(files)
-	tag := "tuskfish-" + name + ":" + hex.EncodeToString(sum[:6])
 	if _, err := d.output(ctx, "image", "inspect", "--format", "{{.Id}}", tag); err == nil {
+		return tag, nil
+	}
+	if d.Published && d.pull(ctx, name, tag) {
 		return tag, nil
 	}
 	_, _ = fmt.Fprintf(d.Log, "Building the image %s. It happens only the first time and takes a few minutes.\n", tag)
@@ -44,6 +45,16 @@ func (d Docker) Image(ctx context.Context, name string) (string, error) {
 		return "", fmt.Errorf("the image %s was not built: %w\n%s", tag, err, msg.String())
 	}
 	return tag, nil
+}
+
+// image gives the files of an image and the tag they have.
+func image(name string) (files []byte, tag string, err error) {
+	files, err = buildContext(name)
+	if err != nil {
+		return nil, "", err
+	}
+	sum := sha256.Sum256(files)
+	return files, "tuskfish-" + name + ":" + hex.EncodeToString(sum[:6]), nil
 }
 
 func buildContext(name string) ([]byte, error) {

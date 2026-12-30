@@ -165,7 +165,7 @@ func TestTheThoughtGoesAwayAtTheEnd(t *testing.T) {
 		_, _ = w.Write([]byte(toolUse("Read", "file_path", "a.go") + thought("Now I think.")))
 		time.Sleep(quiet + quiet/2)
 		synctest.Wait()
-		wantScreen(t, &out, "     0s   reads a.go", "    30s   still working. The last thing", "          seen: reads a.go")
+		wantScreen(t, &out, "     0s   reads a.go", "    45s   still working. The last thing", "          seen: reads a.go")
 		_, _ = w.Write([]byte(toolUse("Edit", "file_path", "a.go")))
 		w.stop()
 		wantScreen(t, &out, "     0s   reads a.go", "    45s   edits a.go")
@@ -216,5 +216,20 @@ func TestThoughtsAreKeptOnce(t *testing.T) {
 		if strings.ContainsRune(kept.String(), '\x1b') {
 			t.Error("terminal marks in the file")
 		}
+	})
+}
+
+func TestTheTimeGoesOnWhileNothingHappens(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var out bytes.Buffer
+		w := terminal(&out, 90)
+		_, _ = w.Write([]byte(toolUse("Read", "file_path", "/work/app.go")))
+		time.Sleep(quiet + 1500*time.Millisecond)
+		synctest.Wait()
+		wantScreen(t, &out, "     0s   reads app.go", "    31s   still working. The last thing seen: reads app.go")
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		wantScreen(t, &out, "     0s   reads app.go", "    41s   still working. The last thing seen: reads app.go")
+		w.stop()
 	})
 }

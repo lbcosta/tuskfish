@@ -125,14 +125,15 @@ func (l *list) picked() []int {
 }
 
 // block is one item as it shows, with its source under it.
-func (l *list) block(i int, cursor string, width int) string {
+func (l *list) block(i int, cursor string, style screen.Style) string {
 	box := "[ ]"
 	if l.marked[i] {
 		box = "[x]"
 	}
 	const indent = "      "
-	text := screen.Wrap(cursor+box+" "+plain(l.items[i].Text), indent, width)
-	return text + "\n" + screen.Wrap(indent+plain(l.items[i].Detail), indent, width) + "\n"
+	text := screen.Wrap(cursor+box+" "+plain(l.items[i].Text), indent, style.Width)
+	// The colour goes on after the wrap, which counts what is seen.
+	return text + "\n" + style.Level(screen.Wrap(indent+plain(l.items[i].Detail), indent, style.Width)) + "\n"
 }
 
 // plain keeps what an agent wrote from moving the cursor or adding lines.
@@ -147,14 +148,15 @@ func plain(text string) string {
 
 // view is the question and the items around the cursor that fit in the rows of
 // the terminal: a line that scrolled away cannot be drawn again.
-func (l *list) view(width, rows int) string {
+func (l *list) view(style screen.Style, rows int) string {
+	width := style.Width
 	blocks := make([]string, len(l.items))
 	for i := range l.items {
 		cursor := "  "
 		if i == l.cursor {
 			cursor = "> "
 		}
-		blocks[i] = l.block(i, cursor, width)
+		blocks[i] = l.block(i, cursor, style)
 	}
 	head := screen.Wrap(l.question, "", width) + "\n\n"
 	room := rows - strings.Count(head, "\n") - 2 // a line to say what is hidden, one for the cursor
@@ -180,7 +182,7 @@ func window(blocks []string, cursor, room int) (first, last int) {
 }
 
 func (t *Terminal) draw(l *list) error {
-	text := l.view(screen.Of(t.Out).Width, t.rows())
+	text := l.view(screen.Of(t.Out), t.rows())
 	err := t.redraw(l, text)
 	l.drawn = strings.Count(text, "\n")
 	return err
@@ -200,11 +202,12 @@ func (t *Terminal) close(l *list, decided bool) error {
 	if err := t.redraw(l, ""); err != nil {
 		return err
 	}
-	width := screen.Of(t.Out).Width
+	style := screen.Of(t.Out)
+	width := style.Width
 	var b strings.Builder
 	b.WriteString(screen.Wrap(l.question, "", width) + "\n\n")
 	for i := range l.items {
-		b.WriteString(l.block(i, "  ", width))
+		b.WriteString(l.block(i, "  ", style))
 	}
 	if !decided {
 		b.WriteString("\nLeft without deciding.\n")

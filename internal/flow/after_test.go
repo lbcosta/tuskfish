@@ -323,3 +323,16 @@ func TestASwapThatWasWrittenOverIsNotListed(t *testing.T) {
 		t.Error("the words are gone, so there is nothing to explain:", b.out)
 	}
 }
+
+func TestNotesLeftAsideAreNotCalledNoNote(t *testing.T) {
+	b := newBench(t)
+	b.cast["spec-reviewer"] = func(string, string) any {
+		return specGaps{Blockers: []specGap{}, Notes: []note{{Text: "Shorter name.", Level: "optional", IfLeftAsIs: "Nothing."}}}
+	}
+	b.interviewer()
+	b.answers("", "yes")
+	must(t, b.AfterInterview(t.Context(), false))
+	if out := b.out.String(); !strings.Contains(out, "no gap, 1 note that you left aside.") || strings.Contains(out, "no note") {
+		t.Error(out)
+	}
+}

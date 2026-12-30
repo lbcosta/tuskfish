@@ -118,3 +118,17 @@ func Wrap(text, indent string, width int) string {
 	}
 	return b.String()
 }
+
+var levels = strings.NewReplacer("Recommended", "\x00R", "recommended", "\x00r", "Optional", "\x00O", "optional", "\x00o")
+
+// Level paints the level words of a note: what waits for a decision in yellow,
+// and what can stay as it is in grey.
+func (s Style) Level(text string) string {
+	if !s.Color {
+		return text
+	}
+	return strings.NewReplacer(
+		"\x00R", s.Yellow("Recommended"), "\x00r", s.Yellow("recommended"),
+		"\x00O", s.Dim("Optional"), "\x00o", s.Dim("optional"),
+	).Replace(levels.Replace(text))
+}

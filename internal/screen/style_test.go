@@ -62,3 +62,19 @@ func TestColors(t *testing.T) {
 		}
 	}
 }
+
+func TestLevelsHaveColors(t *testing.T) {
+	on := Style{Color: true}
+	for text, want := range map[string]string{
+		"Recommended":             "\x1b[33mRecommended\x1b[0m",
+		"Optional":                "\x1b[2mOptional\x1b[0m",
+		"Code Reviewer, optional": "Code Reviewer, \x1b[2moptional\x1b[0m",
+	} {
+		if got := on.Level(text); got != want {
+			t.Errorf("%q: %q", text, got)
+		}
+		if got := (Style{}).Level(text); got != text {
+			t.Errorf("no color: %q", got)
+		}
+	}
+}

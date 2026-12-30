@@ -299,6 +299,7 @@ func (f *Flow) keepNotes(notes []candidate, marked []int, hash string) (bool, er
 	}
 	// The marked ones are questions now, and the others are decided.
 	f.Feature.SpecReview.Recommended, f.Feature.SpecReview.Optional = nil, nil
+	f.Feature.SpecReview.LeftAside = refused
 	f.Feature.SettledHash, f.Feature.Questions = hash, questions
 	if err := f.Feature.Save(); err != nil {
 		return false, err

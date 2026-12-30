@@ -104,7 +104,11 @@ func (f *Flow) showResult(r feature.Review, criteria int, blocked bool) {
 	case 1:
 		tail = " that does not block"
 	}
-	f.say("%s", style.Green(wrapped(head+", no gap, "+count(notes, "note", "notes")+tail+".", style.Width)))
+	said := count(notes, "note", "notes") + tail
+	if notes == 0 && r.LeftAside > 0 {
+		said = count(r.LeftAside, "note", "notes") + " that you left aside"
+	}
+	f.say("%s", style.Green(wrapped(head+", no gap, "+said+".", style.Width)))
 }
 
 // part is one of the things that the reviewer says it understood.
@@ -143,7 +147,7 @@ func (f *Flow) showUnderstanding(r feature.Review) {
 
 func (f *Flow) showNotes(level string, notes []string) {
 	if len(notes) > 0 {
-		f.say("\n%s", f.style().Bold(level))
+		f.say("\n%s", f.style().Level(level))
 		f.showNumbered(notes)
 	}
 }

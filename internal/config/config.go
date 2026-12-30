@@ -114,6 +114,21 @@ func Load(path string) (Config, error) {
 	return c, err
 }
 
+// LoadUpgraded is Load for whoever only reads: a file of an older tuskfish is
+// brought up to date in memory, and nothing is written.
+func LoadUpgraded(path string) (Config, error) {
+	c, err := Load(path)
+	if !errors.Is(err, ErrOld) {
+		return c, err
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, err
+	}
+	text, _ := Upgrade(string(b))
+	return Parse([]byte(text))
+}
+
 // Parse decodes the file. An unknown key is an error: a misspelled limit would
 // otherwise be ignored in silence.
 func Parse(b []byte) (Config, error) {

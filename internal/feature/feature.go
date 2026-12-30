@@ -145,6 +145,7 @@ type State struct {
 	Stopped string `json:"stopped,omitempty"` // why the last run ended early
 	PR      int    `json:"pr,omitempty"`
 	Issue   int    `json:"issue,omitempty"`
+	Cleaned bool   `json:"cleaned,omitempty"` // merged, and its folder and branches removed
 }
 
 // Kinds of what an agent declares.
@@ -347,6 +348,26 @@ func atoi(s string) int {
 		return 0
 	}
 	return n
+}
+
+// All reads every feature of the project, in the order of their numbers.
+func (s Store) All() ([]*Feature, error) {
+	entries, err := os.ReadDir(s.Dir)
+	if err != nil {
+		return nil, err
+	}
+	var all []*Feature
+	for _, e := range entries {
+		if _, err := os.Stat(filepath.Join(s.Dir, e.Name(), "state.json")); err != nil || atoi(e.Name()) == 0 {
+			continue
+		}
+		f, err := s.Open(e.Name())
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, f)
+	}
+	return all, nil
 }
 
 // Open reads a feature by its number. 1, 01 and 001 are the same.

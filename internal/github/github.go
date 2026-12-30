@@ -135,6 +135,35 @@ type Pull struct {
 	URL    string `json:"html_url"`
 	State  string `json:"state"`
 	Merged bool   `json:"merged"`
+	Head   struct {
+		SHA string `json:"sha"`
+	} `json:"head"`
+}
+
+// Branch returns the commit of a branch, empty when there is no such branch.
+func (c Client) Branch(ctx context.Context, name string) (string, error) {
+	var ref struct{ Object struct{ SHA string } }
+	err := c.call(ctx, http.MethodGet, c.repo("/git/ref/heads/"+name), nil, &ref)
+	var refusal Error
+	if errors.As(err, &refusal) && refusal.Code == http.StatusNotFound {
+		return "", nil
+	}
+	return ref.Object.SHA, err
+}
+
+// DeleteBranch removes a branch. One that is already gone is not an error.
+func (c Client) DeleteBranch(ctx context.Context, name string) error {
+	err := c.call(ctx, http.MethodDelete, c.repo("/git/refs/heads/"+name), nil, nil)
+	var refusal Error
+	if errors.As(err, &refusal) && (refusal.Code == http.StatusNotFound || refusal.Message == "Reference does not exist") {
+		return nil
+	}
+	return err
+}
+
+// CloseIssue closes an issue.
+func (c Client) CloseIssue(ctx context.Context, number int) error {
+	return c.call(ctx, http.MethodPatch, c.repo(fmt.Sprintf("/issues/%d", number)), map[string]string{"state": "closed"}, nil)
 }
 
 // PutPull creates the branch's pull request, or updates the one it has.

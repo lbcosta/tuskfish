@@ -17,6 +17,10 @@ type standing struct {
 
 // Status tells where the feature is, why it stopped and what to do next.
 func (f *Flow) Status(ctx context.Context) error {
+	if f.Feature.Cleaned {
+		f.cleaned()
+		return nil
+	}
 	var p pull
 	var err error
 	if f.Feature.PR != 0 {
@@ -35,6 +39,13 @@ func (f *Flow) Status(ctx context.Context) error {
 	}
 	f.showNext(wrapped("  "+now.next, style.Width))
 	return err
+}
+
+// cleaned is the status of a feature whose folder is gone: how it ended and
+// where its pull request is.
+func (f *Flow) cleaned() {
+	f.say("%s\n", f.style().Green("Feature "+f.Feature.ID+" is finished: the pull request was merged."))
+	f.say("PR: https://github.com/%s/%s/pull/%d", f.GitHub.Owner, f.GitHub.Name, f.Feature.PR)
 }
 
 func (f *Flow) showProgress() {

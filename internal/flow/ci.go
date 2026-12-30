@@ -7,11 +7,13 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"sync"
 	"time"
 
 	"github.com/lbcosta/tuskfish/internal/checks"
 	"github.com/lbcosta/tuskfish/internal/config"
 	"github.com/lbcosta/tuskfish/internal/gitx"
+	"github.com/lbcosta/tuskfish/internal/sandbox"
 	"github.com/lbcosta/tuskfish/internal/spec"
 	"github.com/lbcosta/tuskfish/internal/workspace"
 )
@@ -61,8 +63,41 @@ func (c CI) Run(ctx context.Context) error {
 			return err
 		}
 	}
+	if os.Getenv("MEASURE_PARALLEL") != "" {
+		return c.parallel(ctx, cfg, in)
+	}
 	return c.stages(ctx, cfg, in)
 }
+
+// parallel is a prototype, only to measure: images first, then the steps at once.
+func (c CI) parallel(ctx context.Context, cfg config.Config, in *inspection) error {
+	var wg sync.WaitGroup
+	for _, image := range []string{sandbox.Checks, sandbox.Semgrep} {
+		wg.Go(func() {
+			if _, err := c.Checks.Containers.Image(ctx, image); err != nil {
+				c.say("ERROR %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	f := &Flow{Config: cfg, Checks: c.Checks, Out: c.Out}
+	list := []stage{{"tests", "", c.tests}, {"static", "", f.static}, {"dependencies", "", f.dependencies}, {"security", "", f.security}}
+	bad := make([]*failure, len(list))
+	errs := make([]error, len(list))
+	for i, s := range list {
+		wg.Go(func() {
+			own := *in
+			bad[i], errs[i] = s.run(doing(ctx, s.name), &own)
+		})
+	}
+	wg.Wait()
+	for i, s := range list {
+		c.say("%v  %s %v", bad[i] == nil, s.name, errs[i])
+	}
+	return errors.Join(errs...)
+}
+
+func (c CI) say(format string, a ...any) { _, _ = fmt.Fprintf(c.Out, format+"\n", a...) }
 
 func (c CI) copies(ctx context.Context, spent *times, base string, in *inspection) error {
 	defer spent.start("export the copies")()

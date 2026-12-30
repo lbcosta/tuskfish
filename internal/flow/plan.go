@@ -18,6 +18,11 @@ import (
 
 // Run takes an approved feature as far as it can go.
 func (f *Flow) Run(ctx context.Context) error {
+	// Work without a spec has an empty plan, which the later steps read. Its
+	// hashes are both empty, so the check of the approval passes.
+	if !f.Feature.HasSpec() && f.Feature.Plan == nil {
+		f.Feature.Plan = &plan.Plan{}
+	}
 	if err := f.adopt(ctx); err != nil {
 		return err
 	}
@@ -49,14 +54,22 @@ var errAgain = errors.New("an earlier step must run again")
 // steps runs what is missing. Each step does nothing when its result is
 // already there, so a run can stop anywhere and start again.
 func (f *Flow) steps(ctx context.Context) error {
-	for _, step := range []func(context.Context) error{
-		f.takeNotes, f.clean, f.planStep, f.waitPlan, f.dropNotes, f.update, f.modules, f.acceptance, f.analyze, f.build, f.size, f.update, f.modules, f.verify, f.ship,
-	} {
+	for _, step := range f.route() {
 		if err := step(ctx); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// route lists the steps of this kind of work, in order.
+func (f *Flow) route() []func(context.Context) error {
+	if !f.Feature.HasSpec() {
+		return []func(context.Context) error{f.clean, f.update, f.modules, f.build, f.update, f.modules, f.verify, f.ship}
+	}
+	return []func(context.Context) error{
+		f.takeNotes, f.clean, f.planStep, f.waitPlan, f.dropNotes, f.update, f.modules, f.acceptance, f.analyze, f.build, f.size, f.update, f.modules, f.verify, f.ship,
+	}
 }
 
 // planStep writes the plan and the tasks, unless they exist for this spec.

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -119,8 +120,7 @@ func (f *Flow) body(ctx context.Context, s spec.Spec, r checks.Results) (string,
 	}
 	b.WriteString(danger)
 	b.WriteString(f.opening(s))
-	b.WriteString("\n## Acceptance criteria\n\n| Criterion | Test that proves it | Before the code | Now |\n| --- | --- | --- | --- |\n")
-	b.WriteString(f.criteriaTable(s, r, before))
+	b.WriteString(f.criteria(s, r, before))
 	var edited []string
 	for _, e := range f.Feature.Edited {
 		edited = append(edited, "`"+e.Where+"`")
@@ -144,8 +144,33 @@ func (f *Flow) body(ctx context.Context, s spec.Spec, r checks.Results) (string,
 	}
 	_, _ = fmt.Fprintf(&b, "\n## Size\n\n%d lines of code, without tests. The project's limit is %d.\n", lines, f.Config.PR.MaxLines)
 	b.WriteString("\n## Diagrams\n\n" + f.diagrams() + "\n")
-	_, _ = fmt.Fprintf(&b, "\nDocuments of the feature: [spec](%s), [plan](%s), [tasks](%s).\n", f.link("spec.md"), f.link("plan.md"), f.link("tasks.md"))
-	return b.String(), nil
+	documents, err := f.documents()
+	b.WriteString(documents)
+	return b.String(), err
+}
+
+// documents links the documents that the feature has.
+func (f *Flow) documents() (string, error) {
+	var links []string
+	for _, name := range []string{"spec", "plan", "tasks"} {
+		there, err := exists(filepath.Join(f.Feature.Tree, f.Feature.Folder(), name+".md"))
+		if err != nil {
+			return "", err
+		}
+		if there {
+			links = append(links, fmt.Sprintf("[%s](%s)", name, f.link(name+".md")))
+		}
+	}
+	return "\nDocuments of the feature: " + strings.Join(links, ", ") + ".\n", nil
+}
+
+// criteria is the table of the acceptance criteria, or, for work without a
+// spec, the sentence that it started from.
+func (f *Flow) criteria(s spec.Spec, r checks.Results, before map[string]bool) string {
+	if len(s.Criteria) == 0 {
+		return fmt.Sprintf("\nThis pull request has no spec. The request was: \"%s\"\n", oneLine(f.Feature.Request))
+	}
+	return "\n## Acceptance criteria\n\n| Criterion | Test that proves it | Before the code | Now |\n| --- | --- | --- | --- |\n" + f.criteriaTable(s, r, before)
 }
 
 // opening says what the feature is for, and that its data change can be reverted.

@@ -2,6 +2,7 @@
 package flow
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -73,8 +74,13 @@ func (f *Flow) stop(next, format string, args ...any) error {
 }
 
 // spec reads and hashes the spec, the expected diagrams and the glossary, which
-// are approved together.
+// are approved together. Work without a spec is described by its request, and
+// has no hash.
 func (f *Flow) spec() (spec.Spec, string, error) {
+	if !f.Feature.HasSpec() {
+		request := f.Feature.Request
+		return spec.Spec{Title: cmp.Or(f.Feature.Subject, request), Goal: request, ForUser: request}, "", nil
+	}
 	text, err := workspace.Read(f.Feature.Tree, f.Feature.Spec())
 	if errors.Is(err, fs.ErrNotExist) {
 		return spec.Spec{}, "", f.stop("chat", "The spec does not exist yet.")

@@ -94,6 +94,12 @@ type State struct {
 	Head   string `json:"head"`            // last commit made by tuskfish
 	Meter  string `json:"meter,omitempty"` // number of the request in the meter
 
+	// Kind is empty for a feature. Request is the sentence that the other kinds
+	// of work start from, and Subject is what their pull request is titled.
+	Kind    string `json:"kind,omitempty"`
+	Request string `json:"request,omitempty"`
+	Subject string `json:"subject,omitempty"`
+
 	ChatUSD float64 `json:"chat_usd,omitempty"` // cost of the interview already recorded
 
 	SpecRounds   int       `json:"spec_rounds"`
@@ -170,6 +176,17 @@ type Choice struct {
 	Text   string `json:"text"`
 	Picked bool   `json:"picked"`
 }
+
+// Kinds of work, besides a feature.
+const (
+	Small = "small"
+	Fix   = "fix"
+	Wide  = "wide"
+)
+
+// HasSpec says whether the work has a spec that the maintainer approves. For a
+// small or a wide change, the sentence that they typed is the approval.
+func (s State) HasSpec() bool { return s.Kind != Small && s.Kind != Wide }
 
 // Stage is one step of Verify and what it found.
 type Stage struct {

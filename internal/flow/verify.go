@@ -83,8 +83,10 @@ type stage struct {
 	run  func(context.Context, *inspection) (*failure, error)
 }
 
+// stages lists the steps of Verify for this kind of work. The ones that do not
+// run stay in the list, with the reason, so the pull request shows them.
 func (f *Flow) stages() []stage {
-	return []stage{
+	all := []stage{
 		{"tests", "a script runs every test of the project, not only the new ones.", f.allTests},
 		{"static", "a script looks for common mistakes in the code (golangci-lint).", f.static},
 		{"dependencies", "a script looks for known vulnerabilities in the packages.", f.dependencies},
@@ -95,6 +97,14 @@ func (f *Flow) stages() []stage {
 		{"security review", "", skip("does not exist yet in this version of tuskfish")},
 		{"measurement", "a script lists the criteria that a test cannot prove, such as response time.", f.measured},
 	}
+	if f.Feature.HasSpec() {
+		return all
+	}
+	// The first four only need the code.
+	for i := 4; i < len(all); i++ {
+		all[i].what, all[i].run = "", skip("the change has no spec")
+	}
+	return all
 }
 
 // inspection is one run of Verify.
